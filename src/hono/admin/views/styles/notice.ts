@@ -14,3 +14,9 @@ export const issued = css`
   border: 1px solid var(--line);
   border-radius: 8px;
 `;
+
+/** Keeps the copy button at its natural width under the token. */
+export const copyRow = css`
+  display: flex;
+  justify-content: flex-start;
+`;

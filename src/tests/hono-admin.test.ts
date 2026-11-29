@@ -282,6 +282,10 @@ describe("patternAdmin", () => {
       /<textarea[^>]*\breadonly\b[^>]*>([^<]+)<\/textarea>/,
     )?.[1];
     expect(issued).toMatch(/^pat\./);
+    expect(html).toMatch(
+      /<button[^>]*\bhidden\b[^>]*data-target="issued-token"[^>]*>Copy<\/button>/,
+    );
+    expect(html).toContain("navigator.clipboard.writeText");
     expect((await call("/admin/", { token: issued })).status).toBe(200);
     const again = await (await call("/admin/manage/", { token })).text();
     expect(again).not.toContain(issued as string);
