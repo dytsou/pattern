@@ -26,3 +26,10 @@ export function normalizePath(path: string): string {
   if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
   return path;
 }
+
+/** Drops trailing slashes with a loop: a `/\/+$/` regex is polynomial on long runs of `/`. */
+export function trimTrailingSlashes(path: string): string {
+  let end = path.length;
+  while (end > 0 && path.charCodeAt(end - 1) === 47) end--;
+  return path.slice(0, end);
+}

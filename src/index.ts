@@ -5,7 +5,7 @@ export {
   type StaticRoot,
 } from "./pattern.js";
 export { decideFromClaims, grantsAllow } from "./decide.js";
-export { matchPath, normalizePath } from "./path.js";
+export { matchPath, normalizePath, trimTrailingSlashes } from "./path.js";
 export { intersectGrants, grantCoveredBy, buildDiff } from "./intersect.js";
 export { signToken, verifyToken, newJti } from "./token.js";
 export { issueChild } from "./issue.js";

@@ -7,6 +7,7 @@
    PATTERN_SECRET comes from the environment, or from --env-file. The owner token
    goes to stdout; its jti and expiry go to stderr. */
 import { parseArgs } from "node:util";
+import { trimTrailingSlashes } from "./path.js";
 
 const usage =
   "Usage: pattern-admin bootstrap <site-url> [--days 365] [--name owner] [--base /admin] [--env-file <path>]";
@@ -46,7 +47,7 @@ if (days !== undefined && !(Number.isFinite(days) && days > 0)) {
   fail(`Invalid --days: ${values.days}`);
 }
 
-const base = (values.base ?? "/admin").replace(/\/+$/, "");
+const base = trimTrailingSlashes(values.base ?? "/admin");
 let res: Response;
 try {
   res = await fetch(new URL(`${base}/bootstrap`, site), {
