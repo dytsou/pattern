@@ -85,6 +85,10 @@ Apply package migration `migrations/0001_init.sql` (table `pattern_tokens`), the
 
 `new KvTokenStore(env.TOKENS, { requireRecord: true })` stores one record per token (name, grants, expiry, revokedAt) with KV expiration. `store.list()` lists them; `pattern.revoke(jti, { cascade: false })` revokes one. With `requireRecord`, tokens without a record fail as `revoked`. KV is eventually consistent (~60s).
 
+## Admin area
+
+Prefer `patternAdmin()` from `@dytsou/pattern/hono` over hand-written login, bootstrap, or token-management routes: `app.route("/", patternAdmin({ basePath, secret: (c) => ..., store: (c) => new KvTokenStore(env.TOKENS, { requireRecord: true }), fallback }))`. It serves `<base>/login`, `<base>/bootstrap` (header `X-Pattern-Secret`), `<base>/manage/` (owner: issue, list, revoke), and gates the rest. First owner token: `npx pattern-admin bootstrap <url> --env-file .prod.vars`.
+
 ## Issue / revoke
 
 ```ts
@@ -124,6 +128,7 @@ Requires a **delegation** Bearer. Body: `{ token, method, path }`. Contract: pac
 | `createPattern` | Facade: verify, decide, issue, revoke, mintRoot |
 | `D1TokenStore` / `KvTokenStore` / `MemoryTokenStore` | Persistence |
 | `patternMiddleware` | Hono present→exercise |
+| `patternAdmin` | Ready-made admin area: login, bootstrap, token management |
 | `createIntrospectHandler` | Opt-in introspect route |
 | `matchPath` / `decideFromClaims` | Low-level helpers if needed |
 

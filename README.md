@@ -13,7 +13,7 @@ Imports:
 
 ```ts
 import { createPattern, D1TokenStore, KvTokenStore, MemoryTokenStore } from "@dytsou/pattern";
-import { patternMiddleware, createIntrospectHandler } from "@dytsou/pattern/hono";
+import { patternMiddleware, createIntrospectHandler, patternAdmin } from "@dytsou/pattern/hono";
 ```
 
 ## Quick start (Hono on Workers)
@@ -190,6 +190,54 @@ await pattern.revoke(jti, { cascade: false }); // this token only
 KV is eventually consistent. A revoke, and with `requireRecord` a freshly minted token, can take about a minute to reach every location. Use D1 when that window matters.
 
 Revoking an unknown `jti` writes a tombstone with no expiry, so revoking a token minted elsewhere with the same secret still works.
+
+## Admin area (`patternAdmin`)
+
+`patternAdmin()` mounts a ready-made admin area on a Hono app: token login with an HttpOnly cookie, owner bootstrap, a management page that issues, lists and revokes member tokens, and an auth gate for everything else under `basePath`.
+
+```ts
+import { Hono } from "hono";
+import { KvTokenStore } from "@dytsou/pattern";
+import { patternAdmin } from "@dytsou/pattern/hono";
+
+type Env = { Bindings: { PATTERN_SECRET: string; TOKENS: KVNamespace; ASSETS: Fetcher } };
+
+const app = new Hono<Env>();
+app.route(
+  "/",
+  patternAdmin<Env>({
+    basePath: "/admin",
+    secret: (c) => c.env.PATTERN_SECRET,
+    store: (c) => new KvTokenStore(c.env.TOKENS, { requireRecord: true }),
+    fallback: (c) => c.env.ASSETS.fetch(c.req.raw), // your admin pages, once authorized
+  }),
+);
+export default app;
+```
+
+| Route (under `basePath`) | Who | Does |
+| --- | --- | --- |
+| `GET /login`, `POST /login`, `POST /logout` | anyone | Paste a token; it becomes an HttpOnly, `SameSite=Strict` cookie scoped to `basePath` |
+| `POST /bootstrap` | holder of the secret (`X-Pattern-Secret` header) | Mints an owner token into the store |
+| `GET /manage/` | owner | Management page: issue, list, revoke |
+| `GET /manage/tokens`, `POST /manage/tokens`, `POST /manage/tokens/:jti/revoke` | owner | JSON API behind the page |
+| anything else | per grants | Handed to `fallback`; `404` without one |
+
+| Role | Default grants | Default lifetime |
+| --- | --- | --- |
+| Owner (`delegation`, minted by bootstrap) | `GET` and `POST` on `<base>/**` | 365 days |
+| Member (`access`, issued on the page) | `GET <base>` | 30 days, capped at the owner's expiry |
+
+Override with `owner: { grants, days }` and `member: { grants, days }`. Other options: `cookieName` (default `pattern_admin`), `locale` (`"en"` or `"zh-Hant"`), `title`. Browsers without a token are sent to the login page; API clients get `401`/`403` JSON. Use a store with `requireRecord` so a token that is not registered, or was revoked, fails.
+
+Create the first owner token with the bundled CLI:
+
+```bash
+PATTERN_SECRET=... npx pattern-admin bootstrap https://example.com
+npx pattern-admin bootstrap https://example.com --env-file .prod.vars --days 90 --name alice --base /admin
+```
+
+The token goes to stdout, its `jti` and expiry to stderr.
 
 ## Without middleware
 
