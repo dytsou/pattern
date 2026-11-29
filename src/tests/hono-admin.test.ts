@@ -1,0 +1,276 @@
+import { Hono } from "hono";
+import { describe, expect, it } from "vitest";
+import { patternAdmin } from "../hono/admin.js";
+import { createPattern } from "../pattern.js";
+import { KvTokenStore } from "../store/index.js";
+import { FakeKv } from "./helpers/fake-kv.js";
+
+const SECRET = "test-secret";
+const ORIGIN = "http://localhost";
+
+function setup(opts: { basePath?: string; fallback?: boolean } = {}) {
+  const kv = new FakeKv();
+  const base = (opts.basePath ?? "/admin").replace(/\/+$/, "");
+  const app = new Hono();
+  app.route(
+    "/",
+    patternAdmin({
+      basePath: opts.basePath ?? base,
+      secret: () => SECRET,
+      store: () => new KvTokenStore(kv, { requireRecord: true }),
+      fallback:
+        opts.fallback === false
+          ? undefined
+          : (c, claims) =>
+              c.text(`page ${new URL(c.req.url).pathname} for ${claims.name}`),
+    }),
+  );
+  app.get("/", (c) => c.text("public"));
+
+  const call = (path: string, init: RequestInit & { token?: string } = {}) => {
+    const headers = new Headers(init.headers);
+    if (init.token) headers.set("Authorization", `Bearer ${init.token}`);
+    return app.request(`${ORIGIN}${path}`, { ...init, headers });
+  };
+  const json = (body: unknown) => ({
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  const bootstrap = async (secret = SECRET) =>
+    call(`${base}/bootstrap`, {
+      ...json({ name: "me", days: 2 }),
+      headers: {
+        "Content-Type": "application/json",
+        "X-Pattern-Secret": secret,
+      },
+    });
+  const owner = async () => {
+    const res = await bootstrap();
+    return ((await res.json()) as { token: string }).token;
+  };
+  const issue = async (ownerToken: string, name: string) => {
+    const res = await call(`${base}/manage/tokens`, {
+      ...json({ name, days: 1 }),
+      token: ownerToken,
+    });
+    return (await res.json()) as {
+      token: string;
+      jti: string;
+      expiresAt: number;
+      error?: string;
+    };
+  };
+  return { app, call, json, bootstrap, owner, issue, base };
+}
+
+describe("patternAdmin", () => {
+  it("bootstrap needs the secret", async () => {
+    const { bootstrap } = setup();
+    expect((await bootstrap("wrong")).status).toBe(403);
+    const ok = await bootstrap();
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("Cache-Control")).toContain("no-store");
+  });
+
+  it("owner reaches the console and the management page", async () => {
+    const { call, owner } = setup();
+    const token = await owner();
+    const page = await call("/admin/", { token });
+    expect(await page.text()).toBe("page /admin/ for me");
+    expect((await call("/admin/manage/", { token })).status).toBe(200);
+    const list = (await (
+      await call("/admin/manage/tokens", { token })
+    ).json()) as {
+      self: string;
+      tokens: { jti: string; name: string; kind: string }[];
+    };
+    expect(list.tokens).toEqual([
+      expect.objectContaining({
+        jti: list.self,
+        name: "me",
+        kind: "delegation",
+      }),
+    ]);
+  });
+
+  it("member opens the console but nothing under manage", async () => {
+    const { call, owner, issue, json } = setup();
+    const member = (await issue(await owner(), "ta")).token;
+    expect(await (await call("/admin", { token: member })).text()).toBe(
+      "page /admin for ta",
+    );
+    expect(await (await call("/admin/", { token: member })).text()).toBe(
+      "page /admin/ for ta",
+    );
+    expect((await call("/admin/manage/tokens", { token: member })).status).toBe(
+      403,
+    );
+    expect((await call("/admin/other", { token: member })).status).toBe(403);
+    const page = await call("/admin/manage/", {
+      token: member,
+      headers: { Accept: "text/html" },
+    });
+    expect(page.status).toBe(403);
+    expect(await page.text()).toContain("Not allowed");
+    const self = await call("/admin/manage/tokens", {
+      ...json({ name: "x" }),
+      token: member,
+    });
+    expect(self.status).toBe(403);
+  });
+
+  it("revoking one member leaves the others working", async () => {
+    const { call, owner, issue } = setup();
+    const ownerToken = await owner();
+    const a = await issue(ownerToken, "a");
+    const b = await issue(ownerToken, "b");
+    const res = await call(`/admin/manage/tokens/${a.jti}/revoke`, {
+      method: "POST",
+      token: ownerToken,
+    });
+    expect(res.status).toBe(200);
+    const denied = await call("/admin/", { token: a.token });
+    expect(denied.status).toBe(401);
+    expect(await denied.json()).toEqual({ error: "revoked" });
+    expect((await call("/admin/", { token: b.token })).status).toBe(200);
+    expect(
+      (
+        await call("/admin/manage/tokens/nope/revoke", {
+          method: "POST",
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(404);
+  });
+
+  it("rejects tokens signed with the secret but not registered", async () => {
+    const { call } = setup();
+    const outside = await createPattern({
+      secret: SECRET,
+      roots: [
+        { kind: "access", grants: [{ method: "GET", path: "/admin/**" }] },
+      ],
+    });
+    expect(
+      (await call("/admin/", { token: outside.roots[0]!.token })).status,
+    ).toBe(401);
+  });
+
+  it("member expiry never outlives the owner", async () => {
+    const { call, bootstrap, json } = setup();
+    const res = await bootstrap();
+    const { token, expiresAt } = (await res.json()) as {
+      token: string;
+      expiresAt: number;
+    };
+    const issued = await call("/admin/manage/tokens", {
+      ...json({ name: "long", days: 300 }),
+      token,
+    });
+    expect(((await issued.json()) as { expiresAt: number }).expiresAt).toBe(
+      expiresAt,
+    );
+    const unnamed = await call("/admin/manage/tokens", {
+      ...json({ days: 1 }),
+      token,
+    });
+    expect(unnamed.status).toBe(400);
+  });
+
+  it("logs in with a cookie and logs out", async () => {
+    const { call, owner } = setup();
+    const token = await owner();
+    const bad = await call("/admin/login", {
+      method: "POST",
+      body: new URLSearchParams({ token: "nope" }),
+    });
+    expect(bad.status).toBe(401);
+    expect(await bad.text()).toContain("invalid");
+    const login = await call("/admin/login", {
+      method: "POST",
+      body: new URLSearchParams({ token }),
+    });
+    expect(login.status).toBe(303);
+    const setCookie = login.headers.get("Set-Cookie") ?? "";
+    expect(setCookie).toMatch(/pattern_admin=.*HttpOnly.*SameSite=Strict/);
+    expect(setCookie).toContain("Path=/admin");
+    const cookie = setCookie.split(";")[0]!;
+    expect(
+      (await call("/admin/", { headers: { Cookie: cookie } })).status,
+    ).toBe(200);
+    const logout = await call("/admin/logout", { method: "POST" });
+    expect(logout.headers.get("Set-Cookie")).toMatch(/pattern_admin=;/);
+  });
+
+  it("sends browsers without a token to the login page", async () => {
+    const { call } = setup();
+    const res = await call("/admin/", { headers: { Accept: "text/html" } });
+    expect(res.status).toBe(303);
+    expect(res.headers.get("Location")).toBe("/admin/login");
+    expect((await call("/admin/")).status).toBe(401);
+    expect((await call("/admin/login")).status).toBe(200);
+  });
+
+  it("leaves routes outside basePath alone", async () => {
+    const { call } = setup();
+    expect(await (await call("/")).text()).toBe("public");
+  });
+
+  it("serves fallback responses whose headers are immutable", async () => {
+    const kv = new FakeKv();
+    const app = patternAdmin({
+      basePath: "/admin",
+      secret: () => SECRET,
+      store: () => new KvTokenStore(kv, { requireRecord: true }),
+      fallback: () => Response.redirect(`${ORIGIN}/admin/index`, 307),
+    });
+    const boot = await app.request(`${ORIGIN}/admin/bootstrap`, {
+      method: "POST",
+      headers: { "X-Pattern-Secret": SECRET },
+    });
+    const { token } = (await boot.json()) as { token: string };
+    const res = await app.request(`${ORIGIN}/admin/`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(res.status).toBe(307);
+    expect(res.headers.get("Location")).toBe(`${ORIGIN}/admin/index`);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("returns 404 for authorized paths without a fallback", async () => {
+    const { call, owner } = setup({ fallback: false });
+    expect((await call("/admin/", { token: await owner() })).status).toBe(404);
+  });
+
+  it("honours a custom basePath", async () => {
+    const { call, owner } = setup({ basePath: "/ops/" });
+    const token = await owner();
+    expect(await (await call("/ops/", { token })).text()).toBe(
+      "page /ops/ for me",
+    );
+    expect((await call("/admin/", { token })).status).toBe(404);
+  });
+
+  it("escapes token names on the management page script", async () => {
+    const { call, owner, issue } = setup();
+    const token = await owner();
+    await issue(token, "<script>alert(1)</script>");
+    const list = await (await call("/admin/manage/tokens", { token })).text();
+    expect(list).toContain("<script>alert(1)</script>");
+    const page = await (await call("/admin/manage/", { token })).text();
+    expect(page).not.toContain("<script>alert(1)");
+    expect(page).toContain("[hidden] { display: none !important; }");
+  });
+
+  it("rejects an invalid basePath", () => {
+    expect(() =>
+      patternAdmin({
+        basePath: "admin",
+        secret: () => "s",
+        store: () => new KvTokenStore(new FakeKv()),
+      }),
+    ).toThrow(/invalid basePath/);
+  });
+});

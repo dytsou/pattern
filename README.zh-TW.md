@@ -43,6 +43,22 @@ import { patternMiddleware, createIntrospectHandler } from "@dytsou/pattern/hono
 - **KV**：`KvTokenStore` — 每個 token 一筆紀錄（name、grants、到期、撤銷時間），可 `list()` 逐一管理；`requireRecord: true` 讓沒有紀錄的 token 一律失效。KV 最終一致，撤銷約一分鐘內生效
 - **精簡**：`EpochTokenStore` — `revoke` 推進世代，舊 token 全部失效；自行持久化 `store.state`（例如 KV）
 
+## 管理頁面（`patternAdmin`）
+
+`patternAdmin()` 是現成的 Hono sub-app：貼 token 登入（HttpOnly cookie）、用 secret 建立 owner、管理頁簽發／列出／撤銷成員 token，並替 `basePath` 底下其他路徑做權限檢查，通過後交給 `fallback`。
+
+```ts
+app.route("/", patternAdmin<Env>({
+  basePath: "/admin",
+  locale: "zh-Hant",
+  secret: (c) => c.env.PATTERN_SECRET,
+  store: (c) => new KvTokenStore(c.env.TOKENS, { requireRecord: true }),
+  fallback: (c) => c.env.ASSETS.fetch(c.req.raw),
+}));
+```
+
+預設權限：owner 是 `<base>/**` 的 `GET`／`POST`（365 天），成員只有 `GET <base>`（30 天，不超過 owner）。第一個 owner 用 CLI 建立：`npx pattern-admin bootstrap <網址> --env-file .prod.vars`。
+
 ## 屬性測試語料
 
 ```ts
