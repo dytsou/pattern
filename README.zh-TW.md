@@ -40,6 +40,7 @@ import { patternMiddleware, createIntrospectHandler } from "@dytsou/pattern/hono
 ## 撤銷模式
 
 - **預設**：`MemoryTokenStore` / `D1TokenStore` — 精確 jti + cascade
+- **KV**：`KvTokenStore` — 每個 token 一筆紀錄（name、grants、到期、撤銷時間），可 `list()` 逐一管理；`requireRecord: true` 讓沒有紀錄的 token 一律失效。KV 最終一致，撤銷約一分鐘內生效
 - **精簡**：`EpochTokenStore` — `revoke` 推進世代，舊 token 全部失效；自行持久化 `store.state`（例如 KV）
 
 ## 屬性測試語料

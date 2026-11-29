@@ -12,7 +12,7 @@ pnpm add hono
 Imports:
 
 ```ts
-import { createPattern, D1TokenStore, MemoryTokenStore } from "@dytsou/pattern";
+import { createPattern, D1TokenStore, KvTokenStore, MemoryTokenStore } from "@dytsou/pattern";
 import { patternMiddleware, createIntrospectHandler } from "@dytsou/pattern/hono";
 ```
 
@@ -135,7 +135,7 @@ await pattern.revoke(child.claims.jti);
 
 Later requests with that token fail with `revoked`.
 
-Exact `jti` mesh (`MemoryTokenStore` / `D1TokenStore`) is the default. For ultra-minimal deploys, `EpochTokenStore` stamps `claims.epoch` and treats any `revoke` as a **global generation bump** (all prior tokens die). Persist `store.state` yourself if you need durability across isolates.
+Exact `jti` mesh (`MemoryTokenStore` / `D1TokenStore` / `KvTokenStore`) is the default. For ultra-minimal deploys, `EpochTokenStore` stamps `claims.epoch` and treats any `revoke` as a **global generation bump** (all prior tokens die). Persist `store.state` yourself if you need durability across isolates.
 
 ```ts
 import { createPattern, EpochTokenStore } from "@dytsou/pattern";
@@ -165,6 +165,31 @@ const pattern = await createPattern({
 ```
 
 For local tests or ephemeral Workers, omit `store` (uses `MemoryTokenStore`).
+
+## Persist with Workers KV
+
+`KvTokenStore` keeps one record per token in a KV namespace, with its `name`, `grants`, `kind`, expiry, and revocation time. Entries expire with the token.
+
+```ts
+import { createPattern, KvTokenStore } from "@dytsou/pattern";
+
+type Env = { PATTERN_SECRET: string; TOKENS: KVNamespace };
+
+const store = new KvTokenStore(env.TOKENS, { requireRecord: true });
+const pattern = await createPattern({ secret: env.PATTERN_SECRET, store });
+
+await store.list(); // every token: name, grants, kind, expiresAt, revokedAt
+await pattern.revoke(jti, { cascade: false }); // this token only
+```
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `prefix` | `"pattern:"` | Key prefix, so several apps can share one namespace |
+| `requireRecord` | `false` | A token with no record fails as `revoked`. The namespace becomes an allowlist: only tokens minted through this store pass, so each one can be listed and revoked on its own |
+
+KV is eventually consistent. A revoke, and with `requireRecord` a freshly minted token, can take about a minute to reach every location. Use D1 when that window matters.
+
+Revoking an unknown `jti` writes a tombstone with no expiry, so revoking a token minted elsewhere with the same secret still works.
 
 ## Without middleware
 

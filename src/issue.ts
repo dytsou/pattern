@@ -113,6 +113,9 @@ export async function issueChild(
     parentJti: parent.jti,
     kind: claims.kind,
     expiresAt: claims.exp,
+    name: claims.name,
+    grants: claims.grants,
+    delegatable: claims.delegatable,
   });
 
   return { ok: true, token, claims };

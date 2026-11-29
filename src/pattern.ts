@@ -86,6 +86,9 @@ export async function createPattern(
         jti: claims.jti,
         kind: claims.kind,
         expiresAt: claims.exp,
+        name: claims.name,
+        grants: claims.grants,
+        delegatable: claims.delegatable,
       });
       return { token, claims };
     },
