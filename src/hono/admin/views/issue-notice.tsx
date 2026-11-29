@@ -1,7 +1,8 @@
 import type { FC } from "hono/jsx";
 import type { AdminMessages } from "../messages.js";
+import { CopyButton } from "./copy-button.js";
 import { tokenArea } from "./styles/form.js";
-import { error, issued } from "./styles/notice.js";
+import { copyRow, error, issued } from "./styles/notice.js";
 
 /** What a POST to the management page produced, shown under the issue form. */
 export type ManageNotice =
@@ -22,8 +23,16 @@ export const IssueNotice: FC<{ m: AdminMessages; notice: ManageNotice }> = ({
       <strong>
         {m.issuedOnce} · {notice.name}
       </strong>
-      <textarea class={tokenArea} readonly aria-label={m.issuedOnce}>
+      <textarea
+        id="issued-token"
+        class={tokenArea}
+        readonly
+        aria-label={m.issuedOnce}
+      >
         {notice.token}
       </textarea>
+      <div class={copyRow}>
+        <CopyButton m={m} target="issued-token" />
+      </div>
     </div>
   );
