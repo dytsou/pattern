@@ -16,6 +16,7 @@
     "useEditorconfig": true,
     "includes": [
       "src/**/*.ts",
+      "src/**/*.tsx",
       "scripts/**/*.mjs",
       "*.json",
       "*.ts",

@@ -4,5 +4,5 @@ export {
   patternAdmin,
   type PatternAdminOptions,
   type ListableTokenStore,
-} from "./admin.js";
-export type { AdminLocale } from "./admin-messages.js";
+  type AdminLocale,
+} from "./admin/index.js";

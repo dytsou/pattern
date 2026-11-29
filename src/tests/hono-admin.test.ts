@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { patternAdmin } from "../hono/admin.js";
+import { patternAdmin } from "../hono/admin/index.js";
+import { trimTrailingSlashes } from "../path.js";
 import { createPattern } from "../pattern.js";
 import { KvTokenStore } from "../store/index.js";
 import { FakeKv } from "./helpers/fake-kv.js";
@@ -253,15 +254,74 @@ describe("patternAdmin", () => {
     expect((await call("/admin/", { token })).status).toBe(404);
   });
 
-  it("escapes token names on the management page script", async () => {
+  it("renders the management page with escaped names and no script", async () => {
     const { call, owner, issue } = setup();
     const token = await owner();
     await issue(token, "<script>alert(1)</script>");
-    const list = await (await call("/admin/manage/tokens", { token })).text();
-    expect(list).toContain("<script>alert(1)</script>");
     const page = await (await call("/admin/manage/", { token })).text();
-    expect(page).not.toContain("<script>alert(1)");
-    expect(page).toContain("[hidden] { display: none !important; }");
+    expect(page.startsWith("<!doctype html>")).toBe(true);
+    expect(page).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(page).not.toMatch(/<script/i);
+    expect(page).toMatch(/<style id="hono-css">[^<]*--line/);
+    expect(page).toContain('action="/admin/manage/revoke"');
+  });
+
+  it("issues a member token through the form and shows it once", async () => {
+    const { call, owner } = setup();
+    const token = await owner();
+    const form = (fields: Record<string, string>) => ({
+      method: "POST",
+      body: new URLSearchParams(fields),
+      token,
+    });
+    const res = await call("/admin/manage/", form({ name: "ta", days: "1" }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    const html = await res.text();
+    const issued = html.match(
+      /<textarea[^>]*\breadonly\b[^>]*>([^<]+)<\/textarea>/,
+    )?.[1];
+    expect(issued).toMatch(/^pat\./);
+    expect((await call("/admin/", { token: issued })).status).toBe(200);
+    const again = await (await call("/admin/manage/", { token })).text();
+    expect(again).not.toContain(issued as string);
+
+    const missing = await call("/admin/manage/", form({ name: " " }));
+    expect(missing.status).toBe(400);
+    expect(await missing.text()).toContain("Enter a name.");
+  });
+
+  it("revokes through the form and redirects back", async () => {
+    const { call, owner, issue } = setup();
+    const token = await owner();
+    const member = await issue(token, "ta");
+    const res = await call("/admin/manage/revoke", {
+      method: "POST",
+      body: new URLSearchParams({ jti: member.jti }),
+      token,
+    });
+    expect(res.status).toBe(303);
+    expect(res.headers.get("Location")).toBe("/admin/manage/");
+    expect((await call("/admin/", { token: member.token })).status).toBe(401);
+  });
+
+  it("speaks zh-Hant when asked", async () => {
+    const app = patternAdmin({
+      basePath: "/admin",
+      locale: "zh-Hant",
+      title: "講者主控台",
+      secret: () => SECRET,
+      store: () => new KvTokenStore(new FakeKv(), { requireRecord: true }),
+    });
+    const html = await (await app.request(`${ORIGIN}/admin/login`)).text();
+    expect(html).toContain('<html lang="zh-Hant">');
+    expect(html).toContain("<h1>講者主控台</h1>");
+  });
+
+  it("trims a long run of trailing slashes quickly", () => {
+    const started = performance.now();
+    expect(trimTrailingSlashes(`/admin${"/".repeat(100_000)}`)).toBe("/admin");
+    expect(performance.now() - started).toBeLessThan(50);
   });
 
   it("rejects an invalid basePath", () => {

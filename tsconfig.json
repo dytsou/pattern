@@ -10,7 +10,9 @@
     "types": ["node", "@cloudflare/workers-types"],
     "rootDir": ".",
     "resolveJsonModule": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "hono/jsx"
   },
   "include": ["src/**/*", "examples/**/*", "vitest.config.ts"]
 }

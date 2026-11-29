@@ -219,7 +219,7 @@ export default app;
 | --- | --- | --- |
 | `GET /login`, `POST /login`, `POST /logout` | anyone | Paste a token; it becomes an HttpOnly, `SameSite=Strict` cookie scoped to `basePath` |
 | `POST /bootstrap` | holder of the secret (`X-Pattern-Secret` header) | Mints an owner token into the store |
-| `GET /manage/` | owner | Management page: issue, list, revoke |
+| `GET /manage/`, `POST /manage/`, `POST /manage/revoke` | owner | Management page: issue, list, revoke. Server-rendered with Hono JSX and plain form posts, no client script |
 | `GET /manage/tokens`, `POST /manage/tokens`, `POST /manage/tokens/:jti/revoke` | owner | JSON API behind the page |
 | anything else | per grants | Handed to `fallback`; `404` without one |
 
