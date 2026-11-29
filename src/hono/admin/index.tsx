@@ -16,6 +16,7 @@ export type { ListableTokenStore, PatternAdminOptions } from "./options.js";
  *
  * Routes, relative to `basePath`:
  * - `GET /login`, `POST /login`, `POST /logout`: cookie session from a pasted token
+ * - `GET /session`: whether the caller may open `basePath` (and `/manage/`), for pages outside it
  * - `POST /bootstrap`: header `X-Pattern-Secret: <secret>`; mints an owner token into the store
  * - `GET /manage/`, `POST /manage/` (issue form), `POST /manage/revoke` (revoke form): owner only
  * - `GET|POST /manage/tokens`, `POST /manage/tokens/:jti/revoke`: the same as JSON, owner only

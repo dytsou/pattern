@@ -1,5 +1,7 @@
 import type { Context } from "hono";
+import { getCookie } from "hono/cookie";
 import { trimTrailingSlashes } from "../../path.js";
+import { bearer } from "../middleware.js";
 
 /* Copy first: responses from fetch() (e.g. ASSETS) have immutable headers. */
 export function noStore(res: Response): Response {
@@ -10,6 +12,11 @@ export function noStore(res: Response): Response {
     statusText: res.statusText,
     headers,
   });
+}
+
+/** The caller's token: an `Authorization: Bearer` header wins over the login cookie. */
+export function readToken(c: Context, cookie: string): string {
+  return bearer(c.req.header("Authorization")) ?? getCookie(c, cookie) ?? "";
 }
 
 export function normalizeBase(path: string): string {

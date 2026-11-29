@@ -1,11 +1,11 @@
 import type { Env, Hono } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
-import { noStore, readForm, readJson, sameSecret } from "../http.js";
+import { noStore, readForm, readJson, readToken, sameSecret } from "../http.js";
 import type { AdminConfig } from "../options.js";
 import type { AdminService } from "../service.js";
 import { LoginPage } from "../views/login-page.js";
 
-/** Public routes: login, logout, and the secret-guarded owner bootstrap. */
+/** Public routes: login, logout, session status, and the secret-guarded owner bootstrap. */
 export function authRoutes<E extends Env>(
   app: Hono<E>,
   config: AdminConfig<E>,
@@ -45,6 +45,30 @@ export function authRoutes<E extends Env>(
   app.post(`${base}/logout`, (c) => {
     deleteCookie(c, cookie, { path: base });
     return c.redirect(`${base}/login`, 303);
+  });
+
+  /* Session status for pages outside basePath, which cannot read the HttpOnly
+     cookie: same-origin fetch() still sends it here. Never cached. */
+  app.get(`${base}/session`, async (c) => {
+    const { pattern } = await service.session(c);
+    const token = readToken(c, cookie);
+    const decision = await pattern.decide(token, "GET", base);
+    if (!decision.allow) {
+      return noStore(
+        c.json({ authenticated: false, reason: decision.reason }, 401),
+      );
+    }
+    const manage = await pattern.decide(token, "GET", `${base}/manage/`);
+    const { name, kind, exp } = decision.claims;
+    return noStore(
+      c.json({
+        authenticated: true,
+        name,
+        kind,
+        expiresAt: exp,
+        canManage: manage.allow,
+      }),
+    );
   });
 
   app.post(`${base}/bootstrap`, async (c) => {

@@ -87,7 +87,7 @@ Apply package migration `migrations/0001_init.sql` (table `pattern_tokens`), the
 
 ## Admin area
 
-Prefer `patternAdmin()` from `@dytsou/pattern/hono` over hand-written login, bootstrap, or token-management routes: `app.route("/", patternAdmin({ basePath, secret: (c) => ..., store: (c) => new KvTokenStore(env.TOKENS, { requireRecord: true }), fallback }))`. It serves `<base>/login`, `<base>/bootstrap` (header `X-Pattern-Secret`), `<base>/manage/` (owner: issue, list, revoke), and gates the rest. First owner token: `npx pattern-admin bootstrap <url> --env-file .prod.vars`.
+Prefer `patternAdmin()` from `@dytsou/pattern/hono` over hand-written login, bootstrap, or token-management routes: `app.route("/", patternAdmin({ basePath, secret: (c) => ..., store: (c) => new KvTokenStore(env.TOKENS, { requireRecord: true }), fallback }))`. It serves `<base>/login`, `<base>/session` (is the caller signed in; for pages outside `<base>`), `<base>/bootstrap` (header `X-Pattern-Secret`), `<base>/manage/` (owner: issue, list, revoke), and gates the rest. First owner token: `npx pattern-admin bootstrap <url> --env-file .prod.vars`.
 
 ## Issue / revoke
 
