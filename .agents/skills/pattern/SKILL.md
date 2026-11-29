@@ -81,6 +81,10 @@ For ephemeral/local use, omit `store` (defaults to `MemoryTokenStore`).
 
 Apply package migration `migrations/0001_init.sql` (table `pattern_tokens`), then `new D1TokenStore(env.DB)`.
 
+## KV
+
+`new KvTokenStore(env.TOKENS, { requireRecord: true })` stores one record per token (name, grants, expiry, revokedAt) with KV expiration. `store.list()` lists them; `pattern.revoke(jti, { cascade: false })` revokes one. With `requireRecord`, tokens without a record fail as `revoked`. KV is eventually consistent (~60s).
+
 ## Issue / revoke
 
 ```ts
@@ -118,7 +122,7 @@ Requires a **delegation** Bearer. Body: `{ token, method, path }`. Contract: pac
 | Import | Role |
 | --- | --- |
 | `createPattern` | Facade: verify, decide, issue, revoke, mintRoot |
-| `D1TokenStore` / `MemoryTokenStore` | Persistence |
+| `D1TokenStore` / `KvTokenStore` / `MemoryTokenStore` | Persistence |
 | `patternMiddleware` | Hono present→exercise |
 | `createIntrospectHandler` | Opt-in introspect route |
 | `matchPath` / `decideFromClaims` | Low-level helpers if needed |
@@ -129,6 +133,7 @@ Read the package `README.md` and `openapi.yaml` in `node_modules/@dytsou/pattern
 
 - [ ] `PATTERN_SECRET` (or equivalent) bound in Worker env
 - [ ] D1 migration applied if using `D1TokenStore`
+- [ ] KV namespace bound if using `KvTokenStore`
 - [ ] Root `kind: "delegation"` if children will be issued
 - [ ] `delegatable` ⊆ what the root may actually pass down
 - [ ] Middleware or explicit `decide` on protected routes

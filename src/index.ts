@@ -19,5 +19,8 @@ export {
   type TokenRecord,
   type TokenStoreStats,
   type D1Like,
+  KvTokenStore,
+  type KVLike,
+  type KvTokenStoreOptions,
 } from "./store/index.js";
 export type * from "./types.js";
