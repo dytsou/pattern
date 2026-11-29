@@ -205,6 +205,55 @@ describe("patternAdmin", () => {
     expect(logout.headers.get("Set-Cookie")).toMatch(/pattern_admin=;/);
   });
 
+  it("reports the session to pages outside basePath", async () => {
+    const { call, owner, issue } = setup();
+    const anon = await call("/admin/session");
+    expect(anon.status).toBe(401);
+    expect(anon.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await anon.json()).toEqual({
+      authenticated: false,
+      reason: "missing_token",
+    });
+
+    const ownerToken = await owner();
+    const asOwner = await call("/admin/session", { token: ownerToken });
+    expect(await asOwner.json()).toMatchObject({
+      authenticated: true,
+      name: "me",
+      kind: "delegation",
+      canManage: true,
+    });
+
+    const member = await issue(ownerToken, "ta");
+    const login = await call("/admin/login", {
+      method: "POST",
+      body: new URLSearchParams({ token: member.token }),
+    });
+    const cookie = (login.headers.get("Set-Cookie") ?? "").split(";")[0]!;
+    const asMember = await call("/admin/session", {
+      headers: { Cookie: cookie },
+    });
+    expect(asMember.status).toBe(200);
+    expect(await asMember.json()).toMatchObject({
+      authenticated: true,
+      name: "ta",
+      kind: "access",
+      canManage: false,
+    });
+
+    await call(`/admin/manage/tokens/${member.jti}/revoke`, {
+      method: "POST",
+      token: ownerToken,
+    });
+    const revoked = await call("/admin/session", {
+      headers: { Cookie: cookie },
+    });
+    expect(await revoked.json()).toEqual({
+      authenticated: false,
+      reason: "revoked",
+    });
+  });
+
   it("sends browsers without a token to the login page", async () => {
     const { call } = setup();
     const res = await call("/admin/", { headers: { Accept: "text/html" } });

@@ -1,7 +1,6 @@
 import type { Context, Env, Hono } from "hono";
-import { getCookie } from "hono/cookie";
 import type { HttpMethod } from "../../../types.js";
-import { bearer } from "../../middleware.js";
+import { readToken } from "../http.js";
 import type { AdminConfig } from "../options.js";
 import type { AdminService } from "../service.js";
 import { ForbiddenPage } from "../views/forbidden-page.js";
@@ -20,8 +19,7 @@ export function gateRoutes<E extends Env>(
 
   const gate = async (c: Context<E>, next: () => Promise<void>) => {
     const s = await service.session(c);
-    const token =
-      bearer(c.req.header("Authorization")) ?? getCookie(c, cookie) ?? "";
+    const token = readToken(c, cookie);
     const path = new URL(c.req.url).pathname;
     const method = c.req.method.toUpperCase() as HttpMethod;
     const decision = await s.pattern.decide(token, method, path);

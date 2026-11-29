@@ -218,6 +218,7 @@ export default app;
 | Route (under `basePath`) | Who | Does |
 | --- | --- | --- |
 | `GET /login`, `POST /login`, `POST /logout` | anyone | Paste a token; it becomes an HttpOnly, `SameSite=Strict` cookie scoped to `basePath` |
+| `GET /session` | anyone | `200 { authenticated: true, name, kind, expiresAt, canManage }` when the caller's token opens `basePath`, else `401 { authenticated: false, reason }`. Lets pages outside `basePath`, which cannot read the HttpOnly cookie, show admin links: a same-origin `fetch()` still sends the cookie |
 | `POST /bootstrap` | holder of the secret (`X-Pattern-Secret` header) | Mints an owner token into the store |
 | `GET /manage/`, `POST /manage/`, `POST /manage/revoke` | owner | Management page: issue, list, revoke. Server-rendered with Hono JSX and plain form posts, no client script |
 | `GET /manage/tokens`, `POST /manage/tokens`, `POST /manage/tokens/:jti/revoke` | owner | JSON API behind the page |

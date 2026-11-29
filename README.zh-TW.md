@@ -57,6 +57,8 @@ app.route("/", patternAdmin<Env>({
 }));
 ```
 
+`GET <base>/session` 回報目前的 token 能否開啟 `<base>`（以及 `canManage`），讓 `<base>` 以外的頁面不必讀 HttpOnly cookie 也能判斷要不要顯示管理連結。
+
 預設權限：owner 是 `<base>/**` 的 `GET`／`POST`（365 天），成員只有 `GET <base>`（30 天，不超過 owner）。第一個 owner 用 CLI 建立：`npx pattern-admin bootstrap <網址> --env-file .prod.vars`。
 
 ## 屬性測試語料
