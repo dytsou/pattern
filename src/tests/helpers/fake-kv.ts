@@ -22,6 +22,11 @@ export class FakeKv implements KVLike {
     return Promise.resolve();
   }
 
+  delete(key: string): Promise<void> {
+    this.entries.delete(key);
+    return Promise.resolve();
+  }
+
   list({ prefix, cursor }: { prefix: string; cursor?: string }) {
     const names = [...this.entries.keys()]
       .filter((k) => k.startsWith(prefix) && this.live(k))

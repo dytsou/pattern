@@ -1,15 +1,21 @@
 import type { Context, Env, Hono } from "hono";
+import type { RequestStore } from "../../../store/requests.js";
 import { noStore, readForm, readJson } from "../http.js";
 import type { AdminConfig } from "../options.js";
 import type { AdminService, Session } from "../service.js";
 import type { ManageNotice } from "../views/issue-notice.js";
 import { ManagePage } from "../views/manage-page.js";
 
-/** Owner routes: the management page (form posts) and the same operations as JSON. */
+/**
+ * Owner routes: the management page (form posts) and the same operations as JSON.
+ * `requestsFor` is given only when token requests are enabled, and adds the approve and
+ * deny routes and the request section.
+ */
 export function manageRoutes<E extends Env>(
   app: Hono<E>,
   config: AdminConfig<E>,
   service: AdminService<E>,
+  requestsFor?: (c: Context<E>) => RequestStore,
 ) {
   const { base, m } = config;
 
@@ -26,6 +32,9 @@ export function manageRoutes<E extends Env>(
           base={base}
           defaultDays={config.member.days}
           tokens={await service.listTokens(s)}
+          requests={
+            requestsFor ? await service.listRequests(requestsFor(c)) : undefined
+          }
           self={s.claims?.jti}
           notice={notice}
         />,
@@ -80,4 +89,55 @@ export function manageRoutes<E extends Env>(
     }
     return c.json({ revoked: jti });
   });
+
+  if (requestsFor) {
+    app.post(`${base}/manage/requests/:id/approve`, async (c) => {
+      const s = await service.session(c);
+      const form = await readForm(c);
+      const result = await service.decideRequest(
+        s,
+        requestsFor(c),
+        c.req.param("id"),
+        {
+          action: "approve",
+          grants: form.grants,
+          days: Number(form.days),
+        },
+      );
+      if (!result.ok) {
+        return render(
+          c,
+          s,
+          {
+            kind: "decision_error",
+            message: m.requestErrors[result.error] ?? result.error,
+          },
+          400,
+        );
+      }
+      return c.redirect(`${base}/manage/`, 303);
+    });
+
+    app.post(`${base}/manage/requests/:id/deny`, async (c) => {
+      const s = await service.session(c);
+      const result = await service.decideRequest(
+        s,
+        requestsFor(c),
+        c.req.param("id"),
+        { action: "deny" },
+      );
+      if (!result.ok) {
+        return render(
+          c,
+          s,
+          {
+            kind: "decision_error",
+            message: m.requestErrors[result.error] ?? result.error,
+          },
+          400,
+        );
+      }
+      return c.redirect(`${base}/manage/`, 303);
+    });
+  }
 }

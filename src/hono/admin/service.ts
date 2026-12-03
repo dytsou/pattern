@@ -1,13 +1,37 @@
 import type { Context, Env } from "hono";
+import { intersectGrants } from "../../intersect.js";
 import { createPattern, type Pattern } from "../../pattern.js";
 import { lookupRole } from "../../roles.js";
+import type { RequestStore, TokenRequest } from "../../store/requests.js";
 import type { TokenRecord } from "../../store/types.js";
-import type { Roles, TokenClaims } from "../../types.js";
+import type { Grant, HttpMethod, TokenClaims } from "../../types.js";
 import { clampDays } from "./http.js";
 import type { AdminConfig, ListableTokenStore } from "./options.js";
+import { rolesFor } from "./roles-config.js";
 
 const DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000);
+
+/** How long a request waits for a decision. */
+const REQUEST_TTL = 30 * 60;
+/** How long an approved request waits to be claimed. */
+const APPROVAL_TTL = 10 * 60;
+/**
+ * Pending requests kept at once. Requests are anonymous, so the oldest pending one is evicted
+ * to make room. The count is approximate under concurrency.
+ */
+const MAX_PENDING = 50;
+const MAX_NAME = 100;
+const MAX_GRANTS = 50;
+const METHODS: readonly string[] = [
+  "GET",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "HEAD",
+  "OPTIONS",
+];
 
 /** Per-request state: the pattern instance, and the caller once the gate has let them in. */
 export interface Session {
@@ -21,6 +45,64 @@ export type Issued =
   | { ok: true; token: string; jti: string; expiresAt: number }
   | { ok: false; error: string };
 
+export type Claimed =
+  | { status: "pending"; expiresAt: number }
+  | { status: "denied" }
+  | { status: "approved"; token: string; jti: string; expiresAt: number };
+
+export type RequestInput = {
+  name?: unknown;
+  days?: unknown;
+  grants?: unknown;
+};
+
+/** Grants from JSON, `[{ method, path }]`. Null when any entry is malformed. */
+export function parseGrants(value: unknown): Grant[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  if (value.length > MAX_GRANTS) return null;
+  const grants: Grant[] = [];
+  for (const entry of value) {
+    const { method, path } = (entry ?? {}) as {
+      method?: unknown;
+      path?: unknown;
+    };
+    if (typeof method !== "string" || typeof path !== "string") return null;
+    const upper = method.toUpperCase();
+    if (!METHODS.includes(upper) || !path.startsWith("/")) return null;
+    grants.push({ method: upper as HttpMethod, path });
+  }
+  return grants;
+}
+
+/** Grants from the admin form: one `METHOD /path` per line. Null when a line is malformed. */
+export function parseGrantLines(text: string): Grant[] | null {
+  const entries = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .map((line) => {
+      const parts = line.split(/\s+/);
+      return parts.length === 2 ? { method: parts[0], path: parts[1] } : null;
+    });
+  return parseGrants(entries);
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text),
+  );
+  return hex(new Uint8Array(digest));
+}
+
+function newPollSecret(): string {
+  return hex(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+function hex(bytes: Uint8Array): string {
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 /** Token operations behind both the management page and the JSON API. */
 export function createService<E extends Env>(config: AdminConfig<E>) {
   const sessions = new WeakMap<Request, Session>();
@@ -29,10 +111,7 @@ export function createService<E extends Env>(config: AdminConfig<E>) {
      grants and redeploying therefore applies to tokens already issued: no
      re-bootstrap, no reissue. Tokens issued before the role change keep the
      grants they were signed with. */
-  const roles: Roles = {
-    owner: { grants: config.owner.grants, delegatable: config.member.grants },
-    member: { grants: config.member.grants },
-  };
+  const roles = rolesFor(config);
 
   const session = async (c: Context<E>): Promise<Session> => {
     let s = sessions.get(c.req.raw);
@@ -106,7 +185,175 @@ export function createService<E extends Env>(config: AdminConfig<E>) {
     return true;
   };
 
-  return { session, mintOwner, listTokens, issueMember, revokeToken };
+  /* ---- Token requests: anyone asks, an owner approves, the requester claims. ---- */
+
+  /** Records an anonymous request. Its grants may not exceed the member grants. */
+  const createRequest = async (
+    requests: RequestStore,
+    input: RequestInput,
+  ): Promise<
+    | { ok: true; id: string; pollSecret: string; expiresAt: number }
+    | { ok: false; error: string }
+  > => {
+    const name = typeof input.name === "string" ? input.name.trim() : "";
+    if (!name) return { ok: false, error: "name_required" };
+    if (name.length > MAX_NAME) return { ok: false, error: "name_too_long" };
+
+    let grants = config.member.grants;
+    if (input.grants !== undefined) {
+      const parsed = parseGrants(input.grants);
+      if (!parsed) return { ok: false, error: "invalid_grants" };
+      if (!intersectGrants(config.member.grants, parsed).ok) {
+        return { ok: false, error: "exceeds_member_grants" };
+      }
+      grants = parsed;
+    }
+
+    // Make room by evicting the oldest pending requests, so a flood cannot lock out new
+    // requesters for the whole wait.
+    const pending = (await requests.list())
+      .filter((r) => r.status === "pending" && r.expiresAt > now())
+      .sort((a, b) => a.createdAt - b.createdAt);
+    const excess = pending.length - MAX_PENDING + 1;
+    for (const old of pending.slice(0, Math.max(0, excess))) {
+      await requests.delete(old.id);
+    }
+
+    const pollSecret = newPollSecret();
+    const request: TokenRequest = {
+      id: crypto.randomUUID(),
+      pollHash: await sha256Hex(pollSecret),
+      name,
+      days: Math.min(
+        clampDays(input.days, config.member.days),
+        config.member.days,
+      ),
+      grants,
+      status: "pending",
+      createdAt: Date.now(),
+      expiresAt: now() + REQUEST_TTL,
+    };
+    await requests.put(request);
+    return {
+      ok: true,
+      id: request.id,
+      pollSecret,
+      expiresAt: request.expiresAt,
+    };
+  };
+
+  /**
+   * The requester's poll. The secret must match, and anything that does not (including an
+   * unknown or expired id) reads as `null`, so ids cannot be probed. An approved token is
+   * handed over once: the record is deleted first, and the token is checked again, since the
+   * approving owner may have been revoked in the meantime.
+   */
+  const pollRequest = async (
+    s: Session,
+    requests: RequestStore,
+    id: string,
+    pollSecret: string,
+  ): Promise<Claimed | null> => {
+    const r = await requests.get(id);
+    if (!r || r.expiresAt <= now()) return null;
+    // Comparing digests: a mismatch reveals nothing useful about the secret.
+    if ((await sha256Hex(pollSecret)) !== r.pollHash) return null;
+    if (r.status === "pending") {
+      return { status: "pending", expiresAt: r.expiresAt };
+    }
+    if (r.status === "denied") return { status: "denied" };
+
+    // Known limit: two polls that read the record before the delete lands can both get the
+    // same token. That is the same token twice, never two different ones.
+    await requests.delete(id);
+    if (!r.approvedToken) return null;
+    const checked = await s.pattern.verify(r.approvedToken);
+    if (!checked.ok) return null;
+    return {
+      status: "approved",
+      token: r.approvedToken,
+      jti: checked.claims.jti,
+      expiresAt: checked.claims.exp,
+    };
+  };
+
+  /** Requests still waiting or approved, newest first. */
+  const listRequests = async (
+    requests: RequestStore,
+  ): Promise<TokenRequest[]> =>
+    (await requests.list())
+      .filter((r) => r.expiresAt > now())
+      .sort((a, b) => b.createdAt - a.createdAt);
+
+  /**
+   * The owner's decision. Approval may change the grants and the days, but the grants must stay
+   * within the member grants. The approved token is issued as a child of the approving owner's
+   * token, so it can never outlive that owner, and revoking the owner revokes it too.
+   *
+   * Deciding is not atomic (KV has no compare-and-set). Two owners deciding the same request at
+   * once is last-write-wins. Deciding again after a decision is refused.
+   */
+  const decideRequest = async (
+    s: Session,
+    requests: RequestStore,
+    id: string,
+    decision: { action: "approve" | "deny"; grants?: string; days?: number },
+  ): Promise<{ ok: true } | { ok: false; error: string }> => {
+    const r = await requests.get(id);
+    if (!r || r.expiresAt <= now()) return { ok: false, error: "not_found" };
+    if (r.status !== "pending") return { ok: false, error: "already_decided" };
+
+    if (decision.action === "deny") {
+      await requests.put({
+        ...r,
+        status: "denied",
+        expiresAt: now() + APPROVAL_TTL,
+      });
+      return { ok: true };
+    }
+
+    const grants = parseGrantLines(decision.grants ?? "");
+    if (!grants) return { ok: false, error: "invalid_grants" };
+    if (!intersectGrants(config.member.grants, grants).ok) {
+      return { ok: false, error: "exceeds_member_grants" };
+    }
+    const approvedDays = Math.min(
+      clampDays(decision.days, r.days),
+      config.member.days,
+    );
+    const issued = await s.pattern.issue({
+      parent: s.token,
+      name: r.name,
+      kind: "access",
+      grants,
+      expiresAt: Math.floor(
+        Math.min(now() + approvedDays * DAY, s.claims?.exp ?? 0),
+      ),
+    });
+    if (!issued.ok) return { ok: false, error: issued.reason };
+
+    await requests.put({
+      ...r,
+      status: "approved",
+      approvedGrants: grants,
+      approvedDays,
+      approvedToken: issued.token,
+      expiresAt: now() + APPROVAL_TTL,
+    });
+    return { ok: true };
+  };
+
+  return {
+    session,
+    mintOwner,
+    listTokens,
+    issueMember,
+    revokeToken,
+    createRequest,
+    pollRequest,
+    listRequests,
+    decideRequest,
+  };
 }
 
 export type AdminService<E extends Env> = ReturnType<typeof createService<E>>;

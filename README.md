@@ -146,7 +146,9 @@ const speaker = await pattern.issue({ parent: lead.token, role: "speaker", expir
 
 `verify` and `decide` look the role up on every call, so editing `roles` and redeploying changes what existing tokens may do. A role token carries `grants: []`. A verifier whose `roles` lacks that role, or has a malformed entry, rejects the token as `invalid_token`.
 
-A role child takes its grants and `delegatable` from the role, so passing either together with `role` throws. A role child is checked against its parent when it is issued, not again later. Editing roles can therefore leave an existing child wider than its parent: change a parent role and its child roles together, then check the children. An over-scope role and an unknown role both return `role_denied`, with no `diff`, so a caller cannot read a role's contents or list role names. Revocation, expiry and depth work as before.
+A role child takes its grants and `delegatable` from the role, so passing either together with `role` throws. A role child is checked against its parent when it is issued, not again later. Editing roles can therefore leave an existing child wider than its parent: change a parent role and its child roles together, then check the children. An over-scope role and an unknown role both return `role_denied`, with no `diff`, so a caller cannot read a role's contents or list role names. Expiry and depth failures of a role child also read as `role_denied`. Revocation works as before.
+
+Owner and member tokens from [`patternAdmin`](#admin-area-patternadmin) are role tokens too. To verify them outside `patternAdmin`, such as in an app's own API on the same secret and store, pass `roles: adminRoles({ basePath, owner, member })` from `@dytsou/pattern/hono`, with the same `owner` and `member` options. Without it they fail as `invalid_token`.
 
 ## Revoke
 
@@ -261,6 +263,48 @@ npx pattern-admin bootstrap https://example.com --env-file .prod.vars --days 90 
 ```
 
 The token goes to stdout, its `jti` and expiry to stderr.
+
+### Token requests
+
+Owners can still issue member tokens directly on the management page. With `requests` set, a requester can also ask for a token, and the token reaches the requester without copy and paste:
+
+```ts
+patternAdmin<Env>({
+  basePath: "/admin",
+  secret: (c) => c.env.PATTERN_SECRET,
+  store: (c) => new KvTokenStore(c.env.TOKENS, { requireRecord: true }),
+  requests: (c) => new KvRequestStore(c.env.TOKENS),
+});
+```
+
+1. The requester asks. No token is needed. `grants` is optional and defaults to the member grants; it cannot exceed them.
+
+   ```bash
+   curl -X POST https://example.com/admin/token-requests \
+     -H 'Content-Type: application/json' \
+     -d '{"name":"Assistant A","days":7,"grants":[{"method":"GET","path":"/admin/slides"}]}'
+   # 201 {"id":"…","pollSecret":"…","expiresAt":…,"status":"pending"}
+   ```
+
+2. An owner approves or denies it on the management page. Approval may change the grants and the days, but the grants must stay within the member grants.
+3. The requester polls with the `pollSecret` until the request is decided:
+
+   ```bash
+   curl https://example.com/admin/token-requests/<id> -H "Authorization: Bearer <pollSecret>"
+   # {"status":"pending"} | {"status":"denied"} | {"status":"approved","token":"pat….","jti":"…","expiresAt":…}
+   ```
+
+The token is returned once, and a later poll gets `404`, as does a wrong secret or an expired request. Requests wait 30 minutes for a decision, and an approved token must be claimed within 10 minutes.
+
+- **The approved token is a child of the approving owner.** It cannot outlive that owner, and revoking the owner revokes it. It has fixed grants, so it does not follow the `member` config. It needs no admin roles to verify, since its grants are signed in.
+- **It is held in KV until claimed.** The raw token sits in the request record for at most the 10-minute approval window, so the KV namespace must be as protected as the tokens themselves.
+- **An unclaimed token stays in the token list** until it expires. Revoke it there if the requester never came back.
+- **At most 50 requests wait at once.** A new request past that evicts the oldest pending one, so a flood cannot lock out new requesters, but it can push out legitimate ones. Rate-limit `POST /token-requests` at the platform (for example a rate-limit binding keyed by client IP).
+- **Deciding is last-write-wins.** KV has no compare-and-set, so two owners deciding the same request at once can both succeed.
+- **Two polls that arrive together** can both get the same token. They never get two different ones.
+- `KvRequestStore` needs a KV namespace with `delete`, such as a Workers `KVNamespace`.
+
+Without `requests`, the request routes and the section do not exist.
 
 ## Without middleware
 

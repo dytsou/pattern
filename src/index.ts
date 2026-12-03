@@ -22,5 +22,10 @@ export {
   KvTokenStore,
   type KVLike,
   type KvTokenStoreOptions,
+  KvRequestStore,
+  type KvRequestStoreOptions,
+  type RequestStore,
+  type TokenRequest,
+  type TokenRequestStatus,
 } from "./store/index.js";
 export type * from "./types.js";

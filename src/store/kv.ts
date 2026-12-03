@@ -15,6 +15,8 @@ export interface KVLike {
     | { keys: { name: string }[]; list_complete: false; cursor: string }
     | { keys: { name: string }[]; list_complete: true }
   >;
+  /** Needed only by token requests, to drop a claimed or evicted entry. */
+  delete?(key: string): Promise<void>;
 }
 
 export interface KvTokenStoreOptions {
