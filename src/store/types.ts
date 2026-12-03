@@ -11,6 +11,8 @@ export interface TokenRecord {
   /** Copied from the claims so stores can show what a token may do. */
   grants?: Grant[];
   delegatable?: Grant[];
+  /** Role name for role tokens; their grants live in the `roles` option, not here. */
+  role?: string;
 }
 
 export interface TokenStore {

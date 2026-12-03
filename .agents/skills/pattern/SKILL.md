@@ -87,7 +87,11 @@ Apply package migration `migrations/0001_init.sql` (table `pattern_tokens`), the
 
 ## Admin area
 
-Prefer `patternAdmin()` from `@dytsou/pattern/hono` over hand-written login, bootstrap, or token-management routes: `app.route("/", patternAdmin({ basePath, secret: (c) => ..., store: (c) => new KvTokenStore(env.TOKENS, { requireRecord: true }), fallback }))`. It serves `<base>/login`, `<base>/session` (is the caller signed in; for pages outside `<base>`), `<base>/bootstrap` (header `X-Pattern-Secret`), `<base>/manage/` (owner: issue, list, revoke), and gates the rest. First owner token: `npx pattern-admin bootstrap <url> --env-file .prod.vars`.
+Prefer `patternAdmin()` from `@dytsou/pattern/hono` over hand-written login, bootstrap, or token-management routes: `app.route("/", patternAdmin({ basePath, secret: (c) => ..., store: (c) => new KvTokenStore(env.TOKENS, { requireRecord: true }), fallback }))`. It serves `<base>/login`, `<base>/session` (is the caller signed in; for pages outside `<base>`), `<base>/bootstrap` (header `X-Pattern-Secret`), `<base>/manage/` (owner: issue, list, revoke), and gates the rest. Owner and member tokens are role tokens: their grants come from the `owner`/`member` options on each request, so changing those options needs no re-bootstrap or reissue. First owner token: `npx pattern-admin bootstrap <url> --env-file .prod.vars`.
+
+## Roles
+
+When grants should follow config instead of being frozen in the token, pass `roles: { name: { grants, delegatable? } }` to `createPattern` and sign `role` instead of `grants` (`mintRoot({ role })`, `issue({ parent, role, expiresAt })`). Verify resolves the role each call; a missing role fails as `invalid_token`. A role child takes its grants and `delegatable` from the role, so do not pass either with `role` (it throws). Over-scope and unknown roles both return `role_denied` with no `diff`. A child is checked against its parent only when issued, so change a parent role and its child roles together.
 
 ## Issue / revoke
 

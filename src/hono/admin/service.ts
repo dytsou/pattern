@@ -1,7 +1,8 @@
 import type { Context, Env } from "hono";
 import { createPattern, type Pattern } from "../../pattern.js";
+import { lookupRole } from "../../roles.js";
 import type { TokenRecord } from "../../store/types.js";
-import type { TokenClaims } from "../../types.js";
+import type { Roles, TokenClaims } from "../../types.js";
 import { clampDays } from "./http.js";
 import type { AdminConfig, ListableTokenStore } from "./options.js";
 
@@ -23,12 +24,25 @@ export type Issued =
 /** Token operations behind both the management page and the JSON API. */
 export function createService<E extends Env>(config: AdminConfig<E>) {
   const sessions = new WeakMap<Request, Session>();
+  /* Owner and member tokens carry only a role name. Their grants come from this
+     config, which is fixed when patternAdmin() is called. Changing `owner`/`member`
+     grants and redeploying therefore applies to tokens already issued: no
+     re-bootstrap, no reissue. Tokens issued before the role change keep the
+     grants they were signed with. */
+  const roles: Roles = {
+    owner: { grants: config.owner.grants, delegatable: config.member.grants },
+    member: { grants: config.member.grants },
+  };
 
   const session = async (c: Context<E>): Promise<Session> => {
     let s = sessions.get(c.req.raw);
     if (!s) {
       const store = config.store(c);
-      const pattern = await createPattern({ secret: config.secret(c), store });
+      const pattern = await createPattern({
+        secret: config.secret(c),
+        store,
+        roles,
+      });
       s = { store, pattern, token: "" };
       sessions.set(c.req.raw, s);
     }
@@ -39,14 +53,27 @@ export function createService<E extends Env>(config: AdminConfig<E>) {
     s.pattern.mintRoot({
       name: name?.trim() || "owner",
       kind: "delegation",
-      grants: config.owner.grants,
-      delegatable: config.member.grants,
+      role: "owner",
       exp: now() + clampDays(days, config.owner.days) * DAY,
       maxDepth: 1,
     });
 
+  /** Role tokens are listed with their role's current grants, as verify resolves them. */
   const listTokens = async (s: Session): Promise<TokenRecord[]> =>
-    [...(await s.store.list())].sort((a, b) => b.expiresAt - a.expiresAt);
+    [...(await s.store.list())]
+      .map((r) => {
+        const role = lookupRole(roles, r.role);
+        if (!role) return r;
+        return {
+          ...r,
+          grants: role.grants,
+          delegatable:
+            r.kind === "delegation"
+              ? (role.delegatable ?? role.grants)
+              : undefined,
+        };
+      })
+      .sort((a, b) => b.expiresAt - a.expiresAt);
 
   /** Issues a member token under the caller, never outliving the caller's token. */
   const issueMember = async (
@@ -64,7 +91,7 @@ export function createService<E extends Env>(config: AdminConfig<E>) {
       parent: s.token,
       name: trimmed,
       kind: "access",
-      grants: config.member.grants,
+      role: "member",
       expiresAt,
     });
     return issued.ok

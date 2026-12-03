@@ -126,6 +126,28 @@ if (!child.ok) {
 // child.claims.jti → keep if you need to revoke later
 ```
 
+## Roles: change grants without reissuing
+
+Grants signed into a token are fixed until it expires. When what a group of tokens may do should follow your config, sign a role name instead and define the role on the instance:
+
+```ts
+const pattern = await createPattern({
+  secret: env.PATTERN_SECRET,
+  store,
+  roles: {
+    lead: { grants: [{ method: "GET", path: "/talks/**" }], delegatable: [{ method: "GET", path: "/talks/*" }] },
+    speaker: { grants: [{ method: "GET", path: "/talks/slides" }] },
+  },
+});
+
+const lead = await pattern.mintRoot({ role: "lead", maxDepth: 2 });
+const speaker = await pattern.issue({ parent: lead.token, role: "speaker", expiresAt });
+```
+
+`verify` and `decide` look the role up on every call, so editing `roles` and redeploying changes what existing tokens may do. A role token carries `grants: []`. A verifier whose `roles` lacks that role, or has a malformed entry, rejects the token as `invalid_token`.
+
+A role child takes its grants and `delegatable` from the role, so passing either together with `role` throws. A role child is checked against its parent when it is issued, not again later. Editing roles can therefore leave an existing child wider than its parent: change a parent role and its child roles together, then check the children. An over-scope role and an unknown role both return `role_denied`, with no `diff`, so a caller cannot read a role's contents or list role names. Revocation, expiry and depth work as before.
+
 ## Revoke
 
 ```ts
@@ -229,7 +251,7 @@ export default app;
 | Owner (`delegation`, minted by bootstrap) | `GET` and `POST` on `<base>/**` | 365 days |
 | Member (`access`, issued on the page) | `GET <base>` | 30 days, capped at the owner's expiry |
 
-Override with `owner: { grants, days }` and `member: { grants, days }`. Other options: `cookieName` (default `pattern_admin`), `locale` (`"en"` or `"zh-Hant"`), `title`. Browsers without a token are sent to the login page; API clients get `401`/`403` JSON. Use a store with `requireRecord` so a token that is not registered, or was revoked, fails.
+Override with `owner: { grants, days }` and `member: { grants, days }`. Owner and member tokens are [role tokens](#roles-change-grants-without-reissuing): they carry the role name, and their grants come from these options on every request. Changing `owner.grants` or `member.grants` and redeploying applies to tokens already issued, with no re-bootstrap or reissue. Tokens issued before 1.2.0 still have grants signed in and keep them; bootstrap a new owner once to move to roles. Other options: `cookieName` (default `pattern_admin`), `locale` (`"en"` or `"zh-Hant"`), `title`. Browsers without a token are sent to the login page; API clients get `401`/`403` JSON. Use a store with `requireRecord` so a token that is not registered, or was revoked, fails.
 
 Create the first owner token with the bundled CLI:
 

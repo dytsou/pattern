@@ -1,5 +1,6 @@
 import { decideFromClaims } from "./decide.js";
 import { issueChild } from "./issue.js";
+import { lookupRole, resolveRole } from "./roles.js";
 import {
   epochAllows,
   isEpochTokenStore,
@@ -14,24 +15,40 @@ import type {
   HttpMethod,
   IssueRequest,
   IssueResult,
+  Roles,
   TokenClaims,
   TokenKind,
 } from "./types.js";
 
-export interface StaticRoot {
+interface StaticRootBase {
   name?: string;
   kind?: TokenKind;
-  grants: Grant[];
-  delegatable?: Grant[];
   /** unix seconds; default now+10y */
   exp?: number;
   maxDepth?: number;
 }
 
+/**
+ * Either explicit `grants` (and optional `delegatable`), or a `role` whose grants and
+ * delegatable come from the `roles` option on every verify. The two cannot be mixed.
+ */
+export type StaticRoot = StaticRootBase &
+  (
+    | { role?: undefined; grants: Grant[]; delegatable?: Grant[] }
+    | { role: string; grants?: undefined; delegatable?: undefined }
+  );
+
 export interface CreatePatternOptions {
   secret: string;
   store?: TokenStore;
   roots?: StaticRoot[];
+  /**
+   * Named grant sets for role tokens. A token minted or issued with `role` is
+   * resolved against this map on every verify, so editing a role here changes what
+   * its existing tokens may do without reissuing them. A token whose role is
+   * missing fails as `invalid_token`.
+   */
+  roles?: Roles;
 }
 
 export interface Pattern {
@@ -66,18 +83,36 @@ export async function createPattern(
     store,
     roots,
     async mintRoot(root) {
-      const exp =
-        root.exp ?? Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 365 * 10;
-      const claims: TokenClaims = {
+      const base = {
         jti: newJti(),
         kind: root.kind ?? "delegation",
-        grants: root.grants,
-        delegatable: root.delegatable ?? root.grants,
-        exp,
+        exp:
+          root.exp ?? Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 365 * 10,
         depth: 0,
         maxDepth: root.maxDepth ?? 8,
         name: root.name,
       };
+      let claims: TokenClaims;
+      if (root.role !== undefined) {
+        if (root.grants !== undefined || root.delegatable !== undefined) {
+          throw new Error(
+            "A role token takes its grants and delegatable from the role; do not pass grants or delegatable with role",
+          );
+        }
+        if (!lookupRole(opts.roles, root.role)) {
+          throw new Error(`Unknown role: ${root.role}`);
+        }
+        claims = { ...base, role: root.role, grants: [] };
+      } else {
+        if (!root.grants) {
+          throw new Error("grants are required unless role is set");
+        }
+        claims = {
+          ...base,
+          grants: root.grants,
+          delegatable: root.delegatable ?? root.grants,
+        };
+      }
       if (isEpochTokenStore(store)) {
         claims.epoch = store.currentEpoch();
       }
@@ -89,8 +124,9 @@ export async function createPattern(
         name: claims.name,
         grants: claims.grants,
         delegatable: claims.delegatable,
+        role: claims.role,
       });
-      return { token, claims };
+      return { token, claims: resolveRole(claims, opts.roles) ?? claims };
     },
     async verify(raw, now = Date.now()) {
       const v = await verifyToken(raw, opts.secret, now);
@@ -102,7 +138,9 @@ export async function createPattern(
       } else if (await store.isRevoked(v.claims.jti)) {
         return { ok: false, reason: "revoked" };
       }
-      return { ok: true, claims: v.claims };
+      const claims = resolveRole(v.claims, opts.roles);
+      if (!claims) return { ok: false, reason: "invalid_token" };
+      return { ok: true, claims };
     },
     async decide(rawToken, method, path, now = Date.now()) {
       if (!rawToken) return { allow: false, reason: "missing_token" };
@@ -111,7 +149,7 @@ export async function createPattern(
       return decideFromClaims(v.claims, method, path);
     },
     async issue(req, now) {
-      return issueChild(req, opts.secret, store, now);
+      return issueChild(req, opts.secret, store, now, opts.roles);
     },
     async revoke(jti, o) {
       await store.revoke(jti, o?.cascade ?? true);

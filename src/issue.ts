@@ -1,11 +1,19 @@
 import { buildDiff, intersectGrants } from "./intersect.js";
+import { lookupRole, resolveRole } from "./roles.js";
 import {
   epochAllows,
   isEpochTokenStore,
   type TokenStore,
 } from "./store/index.js";
 import { newJti, signToken, verifyToken } from "./token.js";
-import type { Grant, IssueRequest, IssueResult, TokenClaims } from "./types.js";
+import type {
+  Grant,
+  IssueRequest,
+  IssueResult,
+  RoleDefinition,
+  Roles,
+  TokenClaims,
+} from "./types.js";
 
 async function parentRevoked(
   store: TokenStore,
@@ -19,20 +27,31 @@ async function parentRevoked(
 
 type IssueFail = Extract<IssueResult, { ok: false }>;
 
+/**
+ * Over-scope is reported with its excess grants, except for a role child: a role's
+ * contents are not echoed back, and an unknown role gets the same reason.
+ */
+function overScope(
+  role: RoleDefinition | undefined,
+  excess: Grant[],
+): IssueFail {
+  if (role) return { ok: false, reason: "role_denied" };
+  return {
+    ok: false,
+    reason: "privilege_escalation",
+    diff: buildDiff({ excessGrants: excess }),
+  };
+}
+
 function attenuateDelegatable(
   parentCaps: Grant[],
   requested: Grant[] | undefined,
-): { ok: true; grants: Grant[] | undefined } | IssueFail {
+): { ok: true; grants: Grant[] | undefined } | { ok: false; excess: Grant[] } {
   if (!requested?.length) return { ok: true, grants: requested };
   const d = intersectGrants(parentCaps, requested);
-  if (!d.ok) {
-    return {
-      ok: false,
-      reason: "privilege_escalation",
-      diff: buildDiff({ excessGrants: d.excess }),
-    };
-  }
-  return { ok: true, grants: d.grants };
+  return d.ok
+    ? { ok: true, grants: d.grants }
+    : { ok: false, excess: d.excess };
 }
 
 export async function issueChild(
@@ -40,12 +59,23 @@ export async function issueChild(
   secret: string,
   store: TokenStore,
   now = Date.now(),
+  roles?: Roles,
 ): Promise<IssueResult> {
+  if (
+    req.role !== undefined &&
+    (req.grants !== undefined || req.delegatable !== undefined)
+  ) {
+    throw new Error(
+      "A role child takes its grants and delegatable from the role; do not pass grants or delegatable with role",
+    );
+  }
+
   const verified = await verifyToken(req.parent, secret, now);
   if (!verified.ok) {
     return { ok: false, reason: verified.reason };
   }
-  const parent = verified.claims;
+  const parent = resolveRole(verified.claims, roles);
+  if (!parent) return { ok: false, reason: "invalid_token" };
   if (parent.kind !== "delegation") {
     return { ok: false, reason: "not_delegatable" };
   }
@@ -53,18 +83,25 @@ export async function issueChild(
     return { ok: false, reason: "revoked" };
   }
 
-  const parentCaps = parent.delegatable ?? parent.grants;
-  const grantResult = intersectGrants(parentCaps, req.grants);
-  if (!grantResult.ok) {
-    return {
-      ok: false,
-      reason: "privilege_escalation",
-      diff: buildDiff({ excessGrants: grantResult.excess }),
-    };
+  // Role names are looked up only after the caller is known to be allowed to issue,
+  // so a caller without issuing rights learns nothing about which roles exist.
+  const role = req.role === undefined ? undefined : lookupRole(roles, req.role);
+  if (req.role !== undefined && !role) {
+    return { ok: false, reason: "role_denied" };
   }
 
-  const deleg = attenuateDelegatable(parentCaps, req.delegatable);
-  if (!deleg.ok) return deleg;
+  const requested = role ? role.grants : req.grants;
+  if (!requested) return { ok: false, reason: "missing_grants" };
+
+  const parentCaps = parent.delegatable ?? parent.grants;
+  const grantResult = intersectGrants(parentCaps, requested);
+  if (!grantResult.ok) return overScope(role, grantResult.excess);
+
+  const deleg = attenuateDelegatable(
+    parentCaps,
+    role ? role.delegatable : req.delegatable,
+  );
+  if (!deleg.ok) return overScope(role, deleg.excess);
   const childDelegatable = deleg.grants;
 
   if (req.expiresAt > parent.exp) {
@@ -89,20 +126,27 @@ export async function issueChild(
     };
   }
 
-  const claims: TokenClaims = {
+  const base = {
     jti: newJti(),
     kind,
-    grants: grantResult.grants,
-    delegatable:
-      kind === "delegation"
-        ? (childDelegatable ?? grantResult.grants)
-        : undefined,
     exp: req.expiresAt,
     depth: nextDepth,
     maxDepth,
     parentJti: parent.jti,
     name: req.name,
   };
+  const claims: TokenClaims =
+    req.role === undefined
+      ? {
+          ...base,
+          grants: grantResult.grants,
+          delegatable:
+            kind === "delegation"
+              ? (childDelegatable ?? grantResult.grants)
+              : undefined,
+        }
+      : // A role token signs only the role name; verify fills in the grants.
+        { ...base, role: req.role, grants: [], delegatable: undefined };
   if (isEpochTokenStore(store)) {
     claims.epoch = store.currentEpoch();
   }
@@ -116,7 +160,9 @@ export async function issueChild(
     name: claims.name,
     grants: claims.grants,
     delegatable: claims.delegatable,
+    role: claims.role,
   });
 
-  return { ok: true, token, claims };
+  // Return the claims as verify will see them, so issue and mint agree.
+  return { ok: true, token, claims: resolveRole(claims, roles) ?? claims };
 }
