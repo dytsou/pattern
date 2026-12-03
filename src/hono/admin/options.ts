@@ -1,4 +1,5 @@
 import type { Context, Env } from "hono";
+import type { RequestStore } from "../../store/requests.js";
 import type { TokenRecord, TokenStore } from "../../store/types.js";
 import type { Grant, TokenClaims } from "../../types.js";
 import {
@@ -7,6 +8,7 @@ import {
   adminMessages,
 } from "./messages.js";
 import { normalizeBase } from "./http.js";
+import { resolveRoleSettings } from "./roles-config.js";
 
 /** A store the management page can list. `KvTokenStore` and `MemoryTokenStore` qualify. */
 export type ListableTokenStore = TokenStore & {
@@ -28,6 +30,13 @@ export interface PatternAdminOptions<E extends Env = Env> {
   owner?: { grants?: Grant[]; days?: number };
   /** Member tokens are issued from the management page. Default: GET `<base>` only, 30 days. */
   member?: { grants?: Grant[]; days?: number };
+  /**
+   * Turns on token requests. Anyone may ask for a token by posting to `<base>/token-requests`;
+   * an owner approves it on the management page, and the requester polls to claim it. Without
+   * this option the request routes do not exist and the page has no request section. Use a
+   * store with expiry, such as `KvRequestStore`.
+   */
+  requests?: (c: Context<E>) => RequestStore;
   /** Cookie that carries the token after login. Default `pattern_admin`. */
   cookieName?: string;
   /** Interface language. Default `en`. */
@@ -46,6 +55,7 @@ export interface AdminConfig<E extends Env = Env> {
   member: { grants: Grant[]; days: number };
   secret: PatternAdminOptions<E>["secret"];
   store: PatternAdminOptions<E>["store"];
+  requests?: PatternAdminOptions<E>["requests"];
   fallback?: PatternAdminOptions<E>["fallback"];
 }
 
@@ -54,24 +64,17 @@ export function resolveConfig<E extends Env>(
 ): AdminConfig<E> {
   const base = normalizeBase(options.basePath);
   const m = adminMessages[options.locale ?? "en"];
+  const roles = resolveRoleSettings(options);
   return {
     base,
     m,
     cookie: options.cookieName ?? "pattern_admin",
     heading: options.title ?? m.loginHeading,
-    owner: {
-      grants: options.owner?.grants ?? [
-        { method: "GET", path: `${base}/**` },
-        { method: "POST", path: `${base}/**` },
-      ],
-      days: options.owner?.days ?? 365,
-    },
-    member: {
-      grants: options.member?.grants ?? [{ method: "GET", path: base }],
-      days: options.member?.days ?? 30,
-    },
+    owner: roles.owner,
+    member: roles.member,
     secret: options.secret,
     store: options.store,
+    requests: options.requests,
     fallback: options.fallback,
   };
 }

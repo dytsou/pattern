@@ -104,7 +104,10 @@ export async function issueChild(
   if (!deleg.ok) return overScope(role, deleg.excess);
   const childDelegatable = deleg.grants;
 
+  // Every failure of a role child reads as role_denied, so a caller cannot tell which
+  // roles exist from the reason it gets back.
   if (req.expiresAt > parent.exp) {
+    if (role) return { ok: false, reason: "role_denied" };
     return {
       ok: false,
       reason: "expiry_exceeds_parent",
@@ -119,6 +122,7 @@ export async function issueChild(
     nextDepth > maxDepth ||
     (kind === "delegation" && nextDepth >= maxDepth)
   ) {
+    if (role) return { ok: false, reason: "role_denied" };
     return {
       ok: false,
       reason: "depth_exceeded",

@@ -7,18 +7,30 @@ import { copyRow, error, issued } from "./styles/notice.js";
 /** What a POST to the management page produced, shown under the issue form. */
 export type ManageNotice =
   | { kind: "issued"; token: string; name: string }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string }
+  | { kind: "decision_error"; message: string };
 
 export const IssueNotice: FC<{ m: AdminMessages; notice: ManageNotice }> = ({
   m,
   notice,
-}) =>
-  notice.kind === "error" ? (
-    <p class={error} role="alert">
-      {m.issueFailed}
-      {notice.message}
-    </p>
-  ) : (
+}) => {
+  if (notice.kind === "error") {
+    return (
+      <p class={error} role="alert">
+        {m.issueFailed}
+        {notice.message}
+      </p>
+    );
+  }
+  if (notice.kind === "decision_error") {
+    return (
+      <p class={error} role="alert">
+        {m.decideFailed}
+        {notice.message}
+      </p>
+    );
+  }
+  return (
     <div class={issued} role="status">
       <strong>
         {m.issuedOnce} · {notice.name}
@@ -36,3 +48,4 @@ export const IssueNotice: FC<{ m: AdminMessages; notice: ManageNotice }> = ({
       </div>
     </div>
   );
+};

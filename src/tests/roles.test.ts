@@ -232,6 +232,40 @@ describe("roles", () => {
     });
     expect(r).toEqual({ ok: false, reason: "role_denied" });
   });
+
+  it("a role child that outlives its parent reads as role_denied, like an unknown role", async () => {
+    const p = await createPattern({
+      secret: SECRET,
+      roles: {
+        lead: {
+          grants: [{ method: "GET", path: "/**" }],
+          delegatable: [{ method: "GET", path: "/**" }],
+        },
+        speaker: { grants: [{ method: "GET", path: "/a" }] },
+      },
+    });
+    const lead = await p.mintRoot({
+      role: "lead",
+      maxDepth: 3,
+      exp: now() + 3600,
+    });
+    const tooLong = await p.issue({
+      parent: lead.token,
+      role: "speaker",
+      expiresAt: now() + 7200,
+    });
+    expect(tooLong).toEqual({ ok: false, reason: "role_denied" });
+    // A plain child with the same lifetime still gets the specific reason.
+    const plainLong = await p.issue({
+      parent: lead.token,
+      grants: [{ method: "GET", path: "/a" }],
+      expiresAt: now() + 7200,
+    });
+    expect(plainLong).toMatchObject({
+      ok: false,
+      reason: "expiry_exceeds_parent",
+    });
+  });
 });
 
 describe("patternAdmin roles", () => {

@@ -7,3 +7,10 @@ export {
   type KvTokenStoreOptions,
 } from "./kv.js";
 export { EpochTokenStore, isEpochTokenStore, epochAllows } from "./epoch.js";
+export {
+  KvRequestStore,
+  type KvRequestStoreOptions,
+  type RequestStore,
+  type TokenRequest,
+  type TokenRequestStatus,
+} from "./requests.js";
