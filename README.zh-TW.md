@@ -59,7 +59,11 @@ app.route("/", patternAdmin<Env>({
 
 `GET <base>/session` 回報目前的 token 能否開啟 `<base>`（以及 `canManage`），讓 `<base>` 以外的頁面不必讀 HttpOnly cookie 也能判斷要不要顯示管理連結。
 
-預設權限：owner 是 `<base>/**` 的 `GET`／`POST`（365 天），成員只有 `GET <base>`（30 天，不超過 owner）。第一個 owner 用 CLI 建立：`npx pattern-admin bootstrap <網址> --env-file .prod.vars`。
+預設權限：owner 是 `<base>/**` 的 `GET`／`POST`（365 天），成員只有 `GET <base>`（30 天，不超過 owner）。可用 `owner: { grants, days }`、`member: { grants, days }` 覆寫。第一個 owner 用 CLI 建立：`npx pattern-admin bootstrap <網址> --env-file .prod.vars`。
+
+owner 與成員 token 是角色 token：token 只簽角色名稱（`owner`／`member`），權限每次請求時才從上述設定查出。所以改了 `owner.grants` 或 `member.grants` 重新部署後，已簽發的 token 會直接套用新權限，不必重新 bootstrap 或簽發。1.2.0 之前簽發的 token 權限仍寫在 token 裡，要改用角色的話，重新 bootstrap 一次 owner 即可。
+
+一般用法也能用角色：`createPattern({ secret, roles: { speaker: { grants } } })`，再以 `mintRoot({ role })`、`issue({ parent, role, expiresAt })` 簽發。角色子 token 不能同時傳 `grants` 或 `delegatable`，否則會拋錯。超出權限或角色不存在時都回 `role_denied`，不附 `diff`。子角色只在簽發時與父角色比對一次，所以改父角色時，子角色要一起改。
 
 ## 屬性測試語料
 

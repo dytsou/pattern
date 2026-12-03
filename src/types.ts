@@ -28,7 +28,22 @@ export interface TokenClaims {
   name?: string;
   /** Stamped when using EpochTokenStore; must match store.currentEpoch(). */
   epoch?: number;
+  /**
+   * Named role. When set, `grants` and `delegatable` are not taken from the token:
+   * `Pattern.verify` fills them from the `roles` option at verify time, so changing a
+   * role's grants applies to every token already issued with it.
+   */
+  role?: string;
 }
+
+/** What a role may do. Looked up by name on every verify. */
+export interface RoleDefinition {
+  grants: Grant[];
+  /** Delegation tokens only: what children may get. Default `grants`. */
+  delegatable?: Grant[];
+}
+
+export type Roles = Record<string, RoleDefinition>;
 
 export type Decision =
   | { allow: true; claims: TokenClaims }
@@ -49,15 +64,23 @@ export interface AttenuationDiff {
   depthExceeded: boolean;
 }
 
-export interface IssueRequest {
+interface IssueRequestBase {
   parent: string; // raw parent token
   name?: string;
-  grants: Grant[];
-  delegatable?: Grant[];
   kind?: TokenKind;
   expiresAt: number; // unix seconds
   maxDepth?: number;
 }
+
+/**
+ * Either explicit `grants` (and optional `delegatable`), or a `role` whose grants and
+ * delegatable come from the `roles` option. The two cannot be mixed.
+ */
+export type IssueRequest = IssueRequestBase &
+  (
+    | { role?: undefined; grants: Grant[]; delegatable?: Grant[] }
+    | { role: string; grants?: undefined; delegatable?: undefined }
+  );
 
 export type IssueResult =
   | { ok: true; token: string; claims: TokenClaims }
