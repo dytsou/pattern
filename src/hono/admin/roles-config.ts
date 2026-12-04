@@ -1,6 +1,11 @@
 import type { Grant, Roles } from "../../types.js";
 import { normalizeBase } from "./http.js";
-import type { PatternAdminOptions } from "./options.js";
+
+export interface RoleOptions {
+  basePath: string;
+  owner?: { grants?: Grant[]; days?: number };
+  member?: { grants?: Grant[]; days?: number };
+}
 
 export interface RoleSettings {
   owner: { grants: Grant[]; days: number };
@@ -8,9 +13,7 @@ export interface RoleSettings {
 }
 
 /** The owner and member grants and lifetimes, with defaults filled in for `basePath`. */
-export function resolveRoleSettings(
-  options: Pick<PatternAdminOptions, "basePath" | "owner" | "member">,
-): RoleSettings {
+export function resolveRoleSettings(options: RoleOptions): RoleSettings {
   const base = normalizeBase(options.basePath);
   return {
     owner: {
@@ -44,8 +47,6 @@ export function rolesFor(settings: RoleSettings): Roles {
  * without these roles rejects them. Pass the same `owner` and `member` options as patternAdmin,
  * or the grants will not match.
  */
-export function adminRoles(
-  options: Pick<PatternAdminOptions, "basePath" | "owner" | "member">,
-): Roles {
+export function adminRoles(options: RoleOptions): Roles {
   return rolesFor(resolveRoleSettings(options));
 }
