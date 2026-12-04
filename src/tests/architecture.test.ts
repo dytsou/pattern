@@ -89,6 +89,56 @@ describe("layers", () => {
     );
   });
 
+  it.each([
+    "src/hono/admin/session.ts",
+    "src/hono/admin/clock.ts",
+    "src/hono/admin/grants.ts",
+    "src/hono/admin/roles-config.ts",
+  ])(
+    "%s is a leaf: it does not depend on routes, views, or the service facade",
+    async (source) => {
+      for (const target of [
+        "src/hono/admin/routes/**",
+        "src/hono/admin/views/**",
+        "src/hono/admin/service.ts",
+      ]) {
+        await expectClean(
+          projectFiles()
+            .inPath(source)
+            .shouldNot()
+            .dependOnFiles()
+            .inPath(target),
+        );
+      }
+    },
+  );
+
+  it("the request service does not depend on routes, views, or the service facade", async () => {
+    for (const target of [
+      "src/hono/admin/routes/**",
+      "src/hono/admin/views/**",
+      "src/hono/admin/service.ts",
+    ]) {
+      await expectClean(
+        projectFiles()
+          .inPath("src/hono/admin/request-service.ts")
+          .shouldNot()
+          .dependOnFiles()
+          .inPath(target),
+      );
+    }
+  });
+
+  it("roles-config does not depend on options", async () => {
+    await expectClean(
+      projectFiles()
+        .inPath("src/hono/admin/roles-config.ts")
+        .shouldNot()
+        .dependOnFiles()
+        .inPath("src/hono/admin/options.ts"),
+    );
+  });
+
   it("Hono middleware and introspection do not depend on the admin area", async () => {
     await expectClean(
       projectFiles()
@@ -101,7 +151,7 @@ describe("layers", () => {
 });
 
 describe("cycles", () => {
-  it.fails("no cycles in src", async () => {
+  it("no cycles in src", async () => {
     await expectClean(projectFiles().inPath("src/**").should().haveNoCycles());
   });
 });
