@@ -1,12 +1,9 @@
 import type { FC } from "hono/jsx";
-import type { AdminMessages } from "../messages.js";
+import type { ViewCtx } from "./context.js";
 import { Layout } from "./layout.js";
 import { narrow } from "./styles/page.js";
 
-export const ForbiddenPage: FC<{ m: AdminMessages; base: string }> = ({
-  m,
-  base,
-}) => (
+export const ForbiddenPage: FC<{ ctx: ViewCtx }> = ({ ctx: { m, base } }) => (
   <Layout m={m} title={m.forbiddenTitle}>
     <main class={narrow}>
       <h1>{m.forbiddenTitle}</h1>

@@ -1,17 +1,16 @@
 import { cx } from "hono/css";
 import type { FC } from "hono/jsx";
 import type { TokenRequest } from "../../../store/requests.js";
-import type { AdminMessages } from "../messages.js";
+import type { ViewCtx } from "./context.js";
 import { formatGrants } from "./format.js";
 import { button, daysInput, field, input, tokenArea } from "./styles/form.js";
 import { controls, grantArea } from "./styles/request.js";
 
 /** Approve (with editable grants and days) and deny forms for a pending request. */
 export const RequestDecide: FC<{
-  m: AdminMessages;
-  base: string;
+  ctx: ViewCtx;
   request: TokenRequest;
-}> = ({ m, base, request: r }) => (
+}> = ({ ctx: { m, base }, request: r }) => (
   <>
     <form
       method="post"

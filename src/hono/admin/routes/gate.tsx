@@ -34,7 +34,7 @@ export function gateRoutes<E extends Env>(
       decision.reason === "method_not_allowed" ||
       decision.reason === "path_not_allowed";
     if (wantsHtml && forbidden) {
-      return c.html(<ForbiddenPage m={m} base={base} />, 403);
+      return c.html(<ForbiddenPage ctx={{ m, base }} />, 403);
     }
     if (wantsHtml) return c.redirect(`${base}/login`, 303);
     return c.json({ error: decision.reason }, forbidden ? 403 : 401);

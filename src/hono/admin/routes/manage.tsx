@@ -28,8 +28,7 @@ export function manageRoutes<E extends Env>(
     noStore(
       await c.html(
         <ManagePage
-          m={m}
-          base={base}
+          ctx={{ m, base }}
           defaultDays={config.member.days}
           tokens={await service.listTokens(s)}
           requests={

@@ -14,7 +14,7 @@ export function authRoutes<E extends Env>(
   const { base, m, cookie, heading } = config;
 
   app.get(`${base}/login`, (c) =>
-    c.html(<LoginPage m={m} base={base} heading={heading} />),
+    c.html(<LoginPage ctx={{ m, base }} heading={heading} />),
   );
 
   app.post(`${base}/login`, async (c) => {
@@ -26,8 +26,7 @@ export function authRoutes<E extends Env>(
     if (!decision.allow) {
       return c.html(
         <LoginPage
-          m={m}
-          base={base}
+          ctx={{ m, base }}
           heading={heading}
           reason={decision.reason}
         />,
