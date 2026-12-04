@@ -1,39 +1,27 @@
 import { TEST_SECRET } from "./helpers/secret.js";
-import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { patternAdmin } from "../hono/admin/index.js";
 import { trimTrailingSlashes } from "../path.js";
 import { createPattern } from "../pattern.js";
 import { KvTokenStore } from "../store/index.js";
 import { FakeKv } from "./helpers/fake-kv.js";
+import { mountAdmin, ORIGIN } from "./helpers/admin-app.js";
 
 const SECRET = TEST_SECRET;
-const ORIGIN = "http://localhost";
 
 function setup(opts: { basePath?: string; fallback?: boolean } = {}) {
-  const kv = new FakeKv();
   const base = (opts.basePath ?? "/admin").replace(/\/+$/, "");
-  const app = new Hono();
-  app.route(
-    "/",
-    patternAdmin({
-      basePath: opts.basePath ?? base,
-      secret: () => SECRET,
-      store: () => new KvTokenStore(kv, { requireRecord: true }),
-      fallback:
-        opts.fallback === false
-          ? undefined
-          : (c, claims) =>
-              c.text(`page ${new URL(c.req.url).pathname} for ${claims.name}`),
-    }),
-  );
+  const { app, call } = mountAdmin({
+    basePath: opts.basePath ?? base,
+    requests: undefined,
+    fallback:
+      opts.fallback === false
+        ? undefined
+        : (c, claims) =>
+            c.text(`page ${new URL(c.req.url).pathname} for ${claims.name}`),
+  });
   app.get("/", (c) => c.text("public"));
 
-  const call = (path: string, init: RequestInit & { token?: string } = {}) => {
-    const headers = new Headers(init.headers);
-    if (init.token) headers.set("Authorization", `Bearer ${init.token}`);
-    return app.request(`${ORIGIN}${path}`, { ...init, headers });
-  };
   const json = (body: unknown) => ({
     method: "POST",
     headers: { "Content-Type": "application/json" },

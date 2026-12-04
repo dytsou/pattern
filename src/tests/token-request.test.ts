@@ -1,14 +1,13 @@
 import { TEST_SECRET } from "./helpers/secret.js";
-import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { adminRoles, patternAdmin } from "../hono/admin/index.js";
+import { adminRoles } from "../hono/admin/index.js";
 import { createPattern } from "../pattern.js";
 import { KvRequestStore, KvTokenStore } from "../store/index.js";
 import type { Grant } from "../types.js";
 import { FakeKv } from "./helpers/fake-kv.js";
+import { mountAdmin } from "./helpers/admin-app.js";
 
 const SECRET = TEST_SECRET;
-const ORIGIN = "http://localhost";
 const MEMBER: Grant[] = [
   { method: "GET", path: "/admin" },
   { method: "GET", path: "/admin/slides" },
@@ -16,26 +15,13 @@ const MEMBER: Grant[] = [
 
 function setup(opts: { requests?: boolean } = {}) {
   const kv = new FakeKv();
-  const app = new Hono();
-  app.route(
-    "/",
-    patternAdmin({
-      basePath: "/admin",
-      secret: () => SECRET,
-      bootstrap: "always",
-      store: () => new KvTokenStore(kv, { requireRecord: true }),
-      requests:
-        opts.requests === false ? undefined : () => new KvRequestStore(kv),
-      member: { grants: MEMBER },
-      fallback: (c) => c.text("ok"),
-    }),
-  );
+  const { call } = mountAdmin({
+    kv,
+    bootstrap: "always",
+    member: { grants: MEMBER },
+    ...(opts.requests === false ? { requests: undefined } : {}),
+  });
 
-  const call = (path: string, init: RequestInit & { token?: string } = {}) => {
-    const headers = new Headers(init.headers);
-    if (init.token) headers.set("Authorization", `Bearer ${init.token}`);
-    return app.request(`${ORIGIN}${path}`, { ...init, headers });
-  };
   const json = (body: unknown) => ({
     method: "POST",
     headers: { "Content-Type": "application/json" },

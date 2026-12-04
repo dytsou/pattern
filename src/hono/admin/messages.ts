@@ -1,6 +1,62 @@
+import type { DenyReason } from "../../types.js";
+
 export type AdminLocale = "en" | "zh-Hant";
 
-export const adminMessages = {
+export interface AdminMessages {
+  lang: string;
+  loginTitle: string;
+  loginHeading: string;
+  loginLabel: string;
+  loginSubmit: string;
+  loginFailed: string;
+  forbiddenTitle: string;
+  forbiddenBody: string;
+  back: string;
+  manageTitle: string;
+  issueHeading: string;
+  issueName: string;
+  issueNamePlaceholder: string;
+  issueDays: string;
+  issueSubmit: string;
+  issueFailed: string;
+  nameRequired: string;
+  issuedOnce: string;
+  copy: string;
+  copied: string;
+  copyFailed: string;
+  listHeading: string;
+  empty: string;
+  colName: string;
+  colKind: string;
+  colGrants: string;
+  colExpires: string;
+  colStatus: string;
+  unnamed: string;
+  you: string;
+  kindOwner: string;
+  kindMember: string;
+  active: string;
+  revokedAt: string;
+  revoke: string;
+  revokeConfirm: string;
+  revokeConfirmOwner: string;
+  requestHeading: string;
+  requestHint: string;
+  requestEmpty: string;
+  requestFrom: string;
+  requestUnknownSource: string;
+  requestGrants: string;
+  requestDays: string;
+  requestApprove: string;
+  requestDeny: string;
+  requestStatusApproved: string;
+  requestStatusDenied: string;
+  decideFailed: string;
+  requestErrors: Readonly<Partial<Record<string, string>>>;
+  reasons: Readonly<Partial<Record<DenyReason, string>>>;
+}
+
+export const adminMessages: Record<AdminLocale, AdminMessages> = {
   en: {
     lang: "en",
     loginTitle: "Sign in",
@@ -59,7 +115,7 @@ export const adminMessages = {
       exceeds_member_grants: "Grants cannot exceed the member grants.",
       revoked:
         "The owner token that would issue this has been revoked. Approve again from a valid owner.",
-    } as Record<string, string>,
+    },
     reasons: {
       missing_token: "Paste a token.",
       invalid_token: "The token is invalid.",
@@ -67,7 +123,7 @@ export const adminMessages = {
       revoked: "The token was revoked or is not registered.",
       method_not_allowed: "This token has no access here.",
       path_not_allowed: "This token has no access here.",
-    } as Record<string, string>,
+    },
   },
   "zh-Hant": {
     lang: "zh-Hant",
@@ -126,7 +182,7 @@ export const adminMessages = {
       invalid_grants: "權限格式錯誤，每行應為 `GET /path`。",
       exceeds_member_grants: "權限不能超過成員權限。",
       revoked: "簽發這筆 token 的 owner 已被撤銷，請用有效的 owner 重新同意。",
-    } as Record<string, string>,
+    },
     reasons: {
       missing_token: "請貼上 token。",
       invalid_token: "Token 無效。",
@@ -134,8 +190,6 @@ export const adminMessages = {
       revoked: "Token 已撤銷，或不在名單裡。",
       method_not_allowed: "這個 token 沒有這裡的權限。",
       path_not_allowed: "這個 token 沒有這裡的權限。",
-    } as Record<string, string>,
+    },
   },
-} satisfies Record<AdminLocale, Record<string, unknown>>;
-
-export type AdminMessages = (typeof adminMessages)["en"];
+};
