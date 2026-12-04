@@ -4,16 +4,16 @@ import { CopyButton } from "./copy-button.js";
 import { tokenArea } from "./styles/form.js";
 import { copyRow, error, issued } from "./styles/notice.js";
 
-/** What a POST to the management page produced, shown under the issue form. */
+/** What a POST to the management page produced, shown on that page. */
 export type ManageNotice =
   | { kind: "issued"; token: string; name: string }
   | { kind: "error"; message: string }
   | { kind: "decision_error"; message: string };
 
-export const IssueNotice: FC<{ m: AdminMessages; notice: ManageNotice }> = ({
-  m,
-  notice,
-}) => {
+export const ManageNoticeView: FC<{
+  m: AdminMessages;
+  notice: ManageNotice;
+}> = ({ m, notice }) => {
   if (notice.kind === "error") {
     return (
       <p class={error} role="alert">
