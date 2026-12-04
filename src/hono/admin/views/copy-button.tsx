@@ -1,6 +1,6 @@
 import { raw } from "hono/html";
 import type { FC } from "hono/jsx";
-import type { AdminMessages } from "../messages.js";
+import type { ViewCtx } from "./context.js";
 import { button } from "./styles/form.js";
 
 /* Progressive enhancement: the button starts hidden and the script reveals it,
@@ -22,8 +22,8 @@ const script = `(() => {
 })();`;
 
 /** Copies the value of the textarea with id `target`. */
-export const CopyButton: FC<{ m: AdminMessages; target: string }> = ({
-  m,
+export const CopyButton: FC<{ ctx: ViewCtx; target: string }> = ({
+  ctx: { m },
   target,
 }) => (
   <>

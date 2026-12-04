@@ -1,14 +1,13 @@
 import { cx } from "hono/css";
 import type { FC } from "hono/jsx";
-import type { AdminMessages } from "../messages.js";
+import type { ViewCtx } from "./context.js";
 import { button, daysInput, field, inlineForm, input } from "./styles/form.js";
 
 /** Posts to the management page, which re-renders with the new token. */
 export const IssueForm: FC<{
-  m: AdminMessages;
-  base: string;
+  ctx: ViewCtx;
   defaultDays: number;
-}> = ({ m, base, defaultDays }) => (
+}> = ({ ctx: { m, base }, defaultDays }) => (
   <form class={inlineForm} method="post" action={`${base}/manage/`}>
     <label class={field}>
       {m.issueName}

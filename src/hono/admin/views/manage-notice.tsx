@@ -1,5 +1,5 @@
 import type { FC } from "hono/jsx";
-import type { AdminMessages } from "../messages.js";
+import type { ViewCtx } from "./context.js";
 import { CopyButton } from "./copy-button.js";
 import { tokenArea } from "./styles/form.js";
 import { copyRow, error, issued } from "./styles/notice.js";
@@ -11,9 +11,10 @@ export type ManageNotice =
   | { kind: "decision_error"; message: string };
 
 export const ManageNoticeView: FC<{
-  m: AdminMessages;
+  ctx: ViewCtx;
   notice: ManageNotice;
-}> = ({ m, notice }) => {
+}> = ({ ctx, notice }) => {
+  const { m } = ctx;
   if (notice.kind === "error") {
     return (
       <p class={error} role="alert">
@@ -44,7 +45,7 @@ export const ManageNoticeView: FC<{
         {notice.token}
       </textarea>
       <div class={copyRow}>
-        <CopyButton m={m} target="issued-token" />
+        <CopyButton ctx={ctx} target="issued-token" />
       </div>
     </div>
   );
