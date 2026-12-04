@@ -3,7 +3,7 @@ import type { RequestStore } from "../../../store/requests.js";
 import { noStore, readForm, readJson } from "../http.js";
 import type { AdminConfig } from "../options.js";
 import type { AdminService, Session } from "../service.js";
-import type { ManageNotice } from "../views/issue-notice.js";
+import type { ManageNotice } from "../views/manage-notice.js";
 import { ManagePage } from "../views/manage-page.js";
 
 /**
