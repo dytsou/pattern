@@ -1,11 +1,9 @@
-import { Hono } from "hono";
 import type { Context } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { patternAdmin } from "../hono/admin/index.js";
 import type { GuardAction } from "../hono/admin/options.js";
 import { openToken, sealToken } from "../hono/admin/seal.js";
-import { KvRequestStore, KvTokenStore } from "../store/index.js";
 import { FakeKv } from "./helpers/fake-kv.js";
+import { mountAdmin } from "./helpers/admin-app.js";
 import { OTHER_SECRET, TEST_SECRET } from "./helpers/secret.js";
 
 const ORIGIN = "http://localhost";
@@ -26,32 +24,19 @@ interface BuildOptions {
 }
 
 function build(opts: BuildOptions = {}) {
-  const kv = opts.kv ?? new FakeKv();
   const secret = opts.secret ?? TEST_SECRET;
-  const app = new Hono();
-  app.route(
-    "/",
-    patternAdmin({
-      basePath: "/admin",
-      secret: () => secret,
-      previousSecrets: opts.previousSecrets
-        ? () => opts.previousSecrets!
-        : undefined,
-      bootstrap: opts.bootstrap,
-      guard: opts.guard,
-      clientIp: opts.clientIp,
-      store: () => new KvTokenStore(kv, { requireRecord: true }),
-      requests: () => new KvRequestStore(kv),
-      member: { grants: MEMBER },
-      fallback: (c) => c.text("ok"),
-    }),
-  );
+  const { kv, call } = mountAdmin({
+    kv: opts.kv,
+    secret: () => secret,
+    previousSecrets: opts.previousSecrets
+      ? () => opts.previousSecrets!
+      : undefined,
+    bootstrap: opts.bootstrap,
+    guard: opts.guard,
+    clientIp: opts.clientIp,
+    member: { grants: MEMBER },
+  });
 
-  const call = (path: string, init: RequestInit & { token?: string } = {}) => {
-    const headers = new Headers(init.headers);
-    if (init.token) headers.set("Authorization", `Bearer ${init.token}`);
-    return app.request(`${ORIGIN}${path}`, { ...init, headers });
-  };
   const bootstrap = (name: string, withSecret = secret) =>
     call("/admin/bootstrap", {
       method: "POST",
