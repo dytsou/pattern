@@ -1,7 +1,7 @@
 import type { FC } from "hono/jsx";
 import type { TokenRequest } from "../../../store/requests.js";
 import type { TokenRecord } from "../../../store/types.js";
-import type { AdminMessages } from "../messages.js";
+import type { ViewCtx } from "./context.js";
 import { IssueForm } from "./issue-form.js";
 import { Layout } from "./layout.js";
 import { ManageNoticeView, type ManageNotice } from "./manage-notice.js";
@@ -10,15 +10,15 @@ import { pageHeader, wide } from "./styles/page.js";
 import { TokenTable } from "./token-table.js";
 
 export const ManagePage: FC<{
-  m: AdminMessages;
-  base: string;
+  ctx: ViewCtx;
   defaultDays: number;
   tokens: TokenRecord[];
   /** Pending and recent token requests. Omitted when token requests are not enabled. */
   requests?: TokenRequest[];
   self?: string;
   notice?: ManageNotice;
-}> = ({ m, base, defaultDays, tokens, requests, self, notice }) => {
+}> = ({ ctx, defaultDays, tokens, requests, self, notice }) => {
+  const { m, base } = ctx;
   const decisionNotice = notice?.kind === "decision_error" ? notice : undefined;
   const issueNotice =
     notice && decisionNotice === undefined ? notice : undefined;
@@ -31,20 +31,20 @@ export const ManagePage: FC<{
         </header>
         <section>
           <h2>{m.issueHeading}</h2>
-          <IssueForm m={m} base={base} defaultDays={defaultDays} />
-          {issueNotice && <ManageNoticeView m={m} notice={issueNotice} />}
+          <IssueForm ctx={ctx} defaultDays={defaultDays} />
+          {issueNotice && <ManageNoticeView ctx={ctx} notice={issueNotice} />}
         </section>
         {requests && (
           <div>
-            <RequestSection m={m} base={base} requests={requests} />
+            <RequestSection ctx={ctx} requests={requests} />
             {decisionNotice && (
-              <ManageNoticeView m={m} notice={decisionNotice} />
+              <ManageNoticeView ctx={ctx} notice={decisionNotice} />
             )}
           </div>
         )}
         <section>
           <h2>{m.listHeading}</h2>
-          <TokenTable m={m} base={base} tokens={tokens} self={self} />
+          <TokenTable ctx={ctx} tokens={tokens} self={self} />
         </section>
       </main>
     </Layout>

@@ -1,16 +1,15 @@
 import type { FC } from "hono/jsx";
-import type { AdminMessages } from "../messages.js";
+import type { ViewCtx } from "./context.js";
 import { Layout } from "./layout.js";
 import { button, tokenArea } from "./styles/form.js";
 import { error } from "./styles/notice.js";
 import { narrow } from "./styles/page.js";
 
 export const LoginPage: FC<{
-  m: AdminMessages;
-  base: string;
+  ctx: ViewCtx;
   heading: string;
   reason?: string;
-}> = ({ m, base, heading, reason }) => (
+}> = ({ ctx: { m, base }, heading, reason }) => (
   <Layout m={m} title={m.loginTitle}>
     <form class={narrow} method="post" action={`${base}/login`}>
       <h1>{heading}</h1>
