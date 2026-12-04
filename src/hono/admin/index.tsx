@@ -1,6 +1,7 @@
 import { type Context, type Env, Hono } from "hono";
 import { noStore } from "./http.js";
 import { type PatternAdminOptions, resolveConfig } from "./options.js";
+import { originGuard } from "./origin.js";
 import { authRoutes } from "./routes/auth.js";
 import { gateRoutes } from "./routes/gate.js";
 import { manageRoutes } from "./routes/manage.js";
@@ -35,6 +36,9 @@ export function patternAdmin<E extends Env = Env>(
   const config = resolveConfig(options);
   const service = createService(config);
   const app = new Hono<E>();
+
+  app.use(config.base, originGuard<E>(config.base));
+  app.use(`${config.base}/*`, originGuard<E>(config.base));
 
   authRoutes(app, config, service);
   if (config.requests) requestRoutes(app, config, service, config.requests);

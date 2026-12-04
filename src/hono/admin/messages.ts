@@ -43,6 +43,8 @@ export const adminMessages = {
     requestHint:
       "Anyone can ask for a token. Approve it here; the requester picks it up by polling, once.",
     requestEmpty: "No open requests",
+    requestFrom: "From",
+    requestUnknownSource: "unknown address",
     requestGrants: "Grants (one per line: METHOD /path)",
     requestDays: "Valid for (days)",
     requestApprove: "Approve",
@@ -109,6 +111,8 @@ export const adminMessages = {
     requestHint:
       "任何人都可以申請 token。在這裡同意後，申請端會自己輪詢取得，且只取得一次。",
     requestEmpty: "目前沒有待審申請",
+    requestFrom: "來源",
+    requestUnknownSource: "未知位址",
     requestGrants: "權限（每行一筆，格式 METHOD /path）",
     requestDays: "有效天數",
     requestApprove: "同意",

@@ -54,7 +54,7 @@ export async function propAccessNotDelegationAndChildExpiry(
     fc.asyncProperty(fc.integer({ min: 60, max: 10_000 }), async (ttl) => {
       const now = Math.floor(Date.now() / 1000);
       const p = await createPattern({
-        secret: "prop",
+        secret: "prop-secret-0123456789abcdef0123456789",
         roots: [
           {
             kind: "delegation",
@@ -98,7 +98,7 @@ export async function propRevokePropagates(numRuns = 15): Promise<void> {
     fc.asyncProperty(fc.integer({ min: 1, max: 3 }), async (depth) => {
       const now = Math.floor(Date.now() / 1000);
       const p = await createPattern({
-        secret: "prop-revoke",
+        secret: "prop-revoke-0123456789abcdef0123456789",
         roots: [
           {
             kind: "delegation",

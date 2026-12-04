@@ -7,7 +7,7 @@
 import { createPattern, MemoryTokenStore } from "../../src/index.js";
 
 const pattern = await createPattern({
-  secret: "smoke",
+  secret: "smoke-test-secret-0123456789abcdef0123",
   store: new MemoryTokenStore(),
   roots: [
     {

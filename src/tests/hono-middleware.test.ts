@@ -1,3 +1,4 @@
+import { TEST_SECRET } from "./helpers/secret.js";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { createPattern } from "../pattern.js";
@@ -6,7 +7,7 @@ import { patternMiddleware } from "../hono/middleware.js";
 describe("hono middleware", () => {
   it("allows granted route and denies others", async () => {
     const pattern = await createPattern({
-      secret: "s",
+      secret: TEST_SECRET,
       roots: [
         {
           kind: "access",

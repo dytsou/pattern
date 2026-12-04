@@ -55,6 +55,10 @@ export const RequestSection: FC<{
                 {" "}
                 · {m.colExpires} {formatTime(r.expiresAt, m.lang)}
               </span>
+              <p class={muted}>
+                {m.requestFrom}: {r.clientIp ?? m.requestUnknownSource}
+                {r.userAgent ? ` · ${r.userAgent}` : ""}
+              </p>
             </div>
             {r.status === "pending" ? (
               <>
