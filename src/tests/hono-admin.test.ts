@@ -1,3 +1,4 @@
+import { TEST_SECRET } from "./helpers/secret.js";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { patternAdmin } from "../hono/admin/index.js";
@@ -6,7 +7,7 @@ import { createPattern } from "../pattern.js";
 import { KvTokenStore } from "../store/index.js";
 import { FakeKv } from "./helpers/fake-kv.js";
 
-const SECRET = "test-secret";
+const SECRET = TEST_SECRET;
 const ORIGIN = "http://localhost";
 
 function setup(opts: { basePath?: string; fallback?: boolean } = {}) {
@@ -381,7 +382,7 @@ describe("patternAdmin", () => {
     expect(() =>
       patternAdmin({
         basePath: "admin",
-        secret: () => "s",
+        secret: () => TEST_SECRET,
         store: () => new KvTokenStore(new FakeKv()),
       }),
     ).toThrow(/invalid basePath/);

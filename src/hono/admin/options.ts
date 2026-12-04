@@ -15,6 +15,12 @@ export type ListableTokenStore = TokenStore & {
   list(): TokenRecord[] | Promise<TokenRecord[]>;
 };
 
+export type GuardAction =
+  | "login"
+  | "bootstrap"
+  | "token-request"
+  | "token-poll";
+
 export interface PatternAdminOptions<E extends Env = Env> {
   /** Where the admin area lives, e.g. `/admin`. A trailing slash is ignored. */
   basePath: string;
@@ -26,7 +32,7 @@ export interface PatternAdminOptions<E extends Env = Env> {
     c: Context<E>,
     claims: TokenClaims,
   ) => Response | Promise<Response>;
-  /** Owner tokens are minted by bootstrap. Default: GET and POST on `<base>/**`, 365 days. */
+  /** Owner tokens are minted by bootstrap. Default: GET and POST on `<base>/**`, 90 days. */
   owner?: { grants?: Grant[]; days?: number };
   /** Member tokens are issued from the management page. Default: GET `<base>` only, 30 days. */
   member?: { grants?: Grant[]; days?: number };
@@ -37,6 +43,14 @@ export interface PatternAdminOptions<E extends Env = Env> {
    * store with expiry, such as `KvRequestStore`.
    */
   requests?: (c: Context<E>) => RequestStore;
+  audience?: string;
+  previousSecrets?: (c: Context<E>) => readonly string[];
+  bootstrap?: "once" | "always";
+  clientIp?: (c: Context<E>) => string | undefined;
+  guard?: (
+    c: Context<E>,
+    action: GuardAction,
+  ) => Response | undefined | Promise<Response | undefined>;
   /** Cookie that carries the token after login. Default `pattern_admin`. */
   cookieName?: string;
   /** Interface language. Default `en`. */
@@ -57,6 +71,17 @@ export interface AdminConfig<E extends Env = Env> {
   store: PatternAdminOptions<E>["store"];
   requests?: PatternAdminOptions<E>["requests"];
   fallback?: PatternAdminOptions<E>["fallback"];
+  audience?: string;
+  previousSecrets?: PatternAdminOptions<E>["previousSecrets"];
+  bootstrap: "once" | "always";
+  clientIp: (c: Context<E>) => string | undefined;
+  guard?: PatternAdminOptions<E>["guard"];
+}
+
+export function cloudflareClientIp<E extends Env>(
+  c: Context<E>,
+): string | undefined {
+  return c.req.header("CF-Connecting-IP")?.trim() || undefined;
 }
 
 export function resolveConfig<E extends Env>(
@@ -76,5 +101,10 @@ export function resolveConfig<E extends Env>(
     store: options.store,
     requests: options.requests,
     fallback: options.fallback,
+    audience: options.audience,
+    previousSecrets: options.previousSecrets,
+    bootstrap: options.bootstrap ?? "once",
+    clientIp: options.clientIp ?? cloudflareClientIp,
+    guard: options.guard,
   };
 }

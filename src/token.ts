@@ -1,5 +1,15 @@
 import type { TokenClaims } from "./types.js";
 
+export const MIN_SECRET_BYTES = 32;
+
+export function assertSecret(secret: string, label = "secret"): void {
+  if (new TextEncoder().encode(secret).length < MIN_SECRET_BYTES) {
+    throw new Error(
+      `${label} must be at least ${MIN_SECRET_BYTES} bytes; generate one with \`openssl rand -base64 32\``,
+    );
+  }
+}
+
 function b64url(data: Uint8Array | string): string {
   const bytes =
     typeof data === "string" ? new TextEncoder().encode(data) : data;
@@ -58,24 +68,35 @@ export async function signToken(
   return `pat.${payload}.${sig}`;
 }
 
+export function audienceMatches(
+  claims: TokenClaims,
+  expected: string | undefined,
+): boolean {
+  return expected === undefined || claims.aud === expected;
+}
+
 export type VerifyFail =
   | { ok: false; reason: "invalid_token" | "expired" }
   | { ok: true; claims: TokenClaims };
 
 export async function verifyToken(
   token: string,
-  secret: string,
+  secret: string | readonly string[],
   now = Date.now(),
 ): Promise<VerifyFail> {
+  const keys = typeof secret === "string" ? [secret] : secret;
   const parts = token.split(".");
   if (parts.length !== 3 || parts[0] !== "pat") {
     return { ok: false, reason: "invalid_token" };
   }
   const [, payload, sig] = parts;
-  const expected = await signPayload(payload, secret);
   const a = new TextEncoder().encode(sig);
-  const b = new TextEncoder().encode(expected);
-  if (!timingSafeEqual(a, b)) {
+  let signed = false;
+  for (const key of keys) {
+    const expected = await signPayload(payload, key);
+    signed = timingSafeEqual(a, new TextEncoder().encode(expected)) || signed;
+  }
+  if (!signed) {
     return { ok: false, reason: "invalid_token" };
   }
   let claims: TokenClaims;

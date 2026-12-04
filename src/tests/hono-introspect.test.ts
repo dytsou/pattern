@@ -1,3 +1,4 @@
+import { TEST_SECRET } from "./helpers/secret.js";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { createPattern } from "../pattern.js";
@@ -6,7 +7,7 @@ import { createIntrospectHandler } from "../hono/introspect.js";
 describe("introspect", () => {
   it("explains deny reason for subject token when caller is delegation", async () => {
     const pattern = await createPattern({
-      secret: "s",
+      secret: TEST_SECRET,
       roots: [
         {
           kind: "delegation",
@@ -51,7 +52,7 @@ describe("introspect", () => {
 
   it("rejects missing caller bearer", async () => {
     const pattern = await createPattern({
-      secret: "s",
+      secret: TEST_SECRET,
       roots: [
         {
           kind: "delegation",
@@ -75,7 +76,7 @@ describe("introspect", () => {
 
   it("rejects access-token caller", async () => {
     const pattern = await createPattern({
-      secret: "s",
+      secret: TEST_SECRET,
       roots: [
         {
           kind: "delegation",

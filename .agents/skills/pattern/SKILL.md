@@ -35,7 +35,7 @@ import { patternMiddleware, createIntrospectHandler } from "@dytsou/pattern/hono
 2. **Access ≠ delegation** — `access` tokens cannot `issue`; only `delegation` can mint children.
 3. **No privilege escalation** — child grants ⊆ parent `delegatable` (or parent grants used as the delegation set); child `expiresAt` ≤ parent `exp`.
 4. **Revoke by exact `jti`** — cascade to descendants by default (`cascade: true`).
-5. **Secret** — HMAC secret from env (e.g. `PATTERN_SECRET`); never hardcode.
+5. **Secret** — HMAC secret from env (e.g. `PATTERN_SECRET`), at least 32 bytes; never hardcode. Rotate with `previousSecrets`. Set `audience` when several apps share one secret.
 
 ## Path patterns
 
@@ -75,7 +75,7 @@ app.use("*", async (c, next) => {
 
 Clients send `Authorization: Bearer <token>`. Middleware returns `401` + `{ error: <DenyReason> }` on failure.
 
-For ephemeral/local use, omit `store` (defaults to `MemoryTokenStore`).
+For ephemeral/local use, omit `store` (defaults to `MemoryTokenStore`). Its revocations are lost on restart (a warning is logged once); use `D1TokenStore` or `KvTokenStore` in production.
 
 ## D1
 
@@ -87,7 +87,7 @@ Apply package migration `migrations/0001_init.sql` (table `pattern_tokens`), the
 
 ## Admin area
 
-Prefer `patternAdmin()` from `@dytsou/pattern/hono` over hand-written login, bootstrap, or token-management routes: `app.route("/", patternAdmin({ basePath, secret: (c) => ..., store: (c) => new KvTokenStore(env.TOKENS, { requireRecord: true }), fallback }))`. It serves `<base>/login`, `<base>/session` (is the caller signed in; for pages outside `<base>`), `<base>/bootstrap` (header `X-Pattern-Secret`), `<base>/manage/` (owner: issue, list, revoke), and gates the rest. Owner and member tokens are role tokens: their grants come from the `owner`/`member` options on each request, so changing those options needs no re-bootstrap or reissue. First owner token: `npx pattern-admin bootstrap <url> --env-file .prod.vars`. With `requests: (c) => new KvRequestStore(env.TOKENS)` set, anyone may `POST <base>/token-requests` (name, days, grants); an owner approves on `<base>/manage/`; the requester polls `GET <base>/token-requests/:id` with `Authorization: Bearer <pollSecret>` and gets the token once.
+Prefer `patternAdmin()` from `@dytsou/pattern/hono` over hand-written login, bootstrap, or token-management routes: `app.route("/", patternAdmin({ basePath, secret: (c) => ..., store: (c) => new KvTokenStore(env.TOKENS, { requireRecord: true }), fallback }))`. It serves `<base>/login`, `<base>/session` (is the caller signed in; for pages outside `<base>`), `<base>/bootstrap` (header `X-Pattern-Secret`), `<base>/manage/` (owner: issue, list, revoke), and gates the rest. Owner and member tokens are role tokens: their grants come from the `owner`/`member` options on each request, so changing those options needs no re-bootstrap or reissue. First owner token: `npx pattern-admin bootstrap <url> --env-file .prod.vars`. With `requests: (c) => new KvRequestStore(env.TOKENS)` set, anyone may `POST <base>/token-requests` (name, days, grants); an owner approves on `<base>/manage/`; the requester polls `GET <base>/token-requests/:id` with `Authorization: Bearer <pollSecret>` and gets the token once. `bootstrap` returns 409 while an active owner exists unless `bootstrap: "always"`. `guard` runs before login, bootstrap, token requests and polls; put rate limiting there.
 
 ## Roles
 
@@ -140,7 +140,7 @@ Read the package `README.md` and `openapi.yaml` in `node_modules/@dytsou/pattern
 
 ## Checklist when integrating
 
-- [ ] `PATTERN_SECRET` (or equivalent) bound in Worker env
+- [ ] `PATTERN_SECRET` (at least 32 bytes) bound in Worker env
 - [ ] D1 migration applied if using `D1TokenStore`
 - [ ] KV namespace bound if using `KvTokenStore`
 - [ ] Root `kind: "delegation"` if children will be issued

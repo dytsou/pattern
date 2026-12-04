@@ -26,10 +26,12 @@ export interface TokenRequest {
   approvedDays?: number;
   /**
    * Set on approval: the token the approving owner issued as its child, held here until the
-   * requester claims it, which happens once. It is the one place a raw token is kept, for at
-   * most the approval window, so revoking the owner cascades to it.
+   * requester claims it, which happens once. It is sealed with AES-GCM under a key derived from
+   * the signing secret, and revoking the owner cascades to it.
    */
   approvedToken?: string;
+  clientIp?: string;
+  userAgent?: string;
 }
 
 /** Where pending token requests live. Entries must expire, so use a store with TTLs (KV). */

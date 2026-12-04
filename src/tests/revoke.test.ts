@@ -1,3 +1,4 @@
+import { TEST_SECRET } from "./helpers/secret.js";
 import { describe, expect, it } from "vitest";
 import { createPattern } from "../pattern.js";
 import { MemoryTokenStore } from "../store/index.js";
@@ -5,7 +6,7 @@ import { MemoryTokenStore } from "../store/index.js";
 describe("revoke", () => {
   it("revoked jti fails immediately (AE4)", async () => {
     const p = await createPattern({
-      secret: "s",
+      secret: TEST_SECRET,
       roots: [
         {
           kind: "delegation",
@@ -30,7 +31,7 @@ describe("revoke", () => {
 
   it("parent revoke cascades", async () => {
     const p = await createPattern({
-      secret: "s",
+      secret: TEST_SECRET,
       roots: [
         {
           kind: "delegation",
@@ -63,7 +64,7 @@ describe("revoke", () => {
   it("MemoryTokenStore.stats counts revoked rows", async () => {
     const store = new MemoryTokenStore();
     const p = await createPattern({
-      secret: "s",
+      secret: TEST_SECRET,
       store,
       roots: [
         {

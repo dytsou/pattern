@@ -5,7 +5,7 @@ import {
   isEpochTokenStore,
   type TokenStore,
 } from "./store/index.js";
-import { newJti, signToken, verifyToken } from "./token.js";
+import { audienceMatches, newJti, signToken, verifyToken } from "./token.js";
 import type {
   Grant,
   IssueRequest,
@@ -56,11 +56,14 @@ function attenuateDelegatable(
 
 export async function issueChild(
   req: IssueRequest,
-  secret: string,
+  secret: string | readonly string[],
   store: TokenStore,
   now = Date.now(),
   roles?: Roles,
+  audience?: string,
 ): Promise<IssueResult> {
+  const signingKey = (typeof secret === "string" ? [secret] : secret)[0];
+  if (signingKey === undefined) throw new Error("issueChild needs a secret");
   if (
     req.role !== undefined &&
     (req.grants !== undefined || req.delegatable !== undefined)
@@ -69,10 +72,22 @@ export async function issueChild(
       "A role child takes its grants and delegatable from the role; do not pass grants or delegatable with role",
     );
   }
+  if (!Number.isFinite(req.expiresAt)) {
+    return { ok: false, reason: "invalid_expiry" };
+  }
+  if (
+    req.maxDepth !== undefined &&
+    (!Number.isInteger(req.maxDepth) || req.maxDepth < 0)
+  ) {
+    return { ok: false, reason: "invalid_max_depth" };
+  }
 
   const verified = await verifyToken(req.parent, secret, now);
   if (!verified.ok) {
     return { ok: false, reason: verified.reason };
+  }
+  if (!audienceMatches(verified.claims, audience)) {
+    return { ok: false, reason: "invalid_token" };
   }
   const parent = resolveRole(verified.claims, roles);
   if (!parent) return { ok: false, reason: "invalid_token" };
@@ -116,7 +131,7 @@ export async function issueChild(
   }
 
   const nextDepth = parent.depth + 1;
-  const maxDepth = req.maxDepth ?? parent.maxDepth;
+  const maxDepth = Math.min(parent.maxDepth, req.maxDepth ?? parent.maxDepth);
   const kind = req.kind ?? "access";
   if (
     nextDepth > maxDepth ||
@@ -138,6 +153,7 @@ export async function issueChild(
     maxDepth,
     parentJti: parent.jti,
     name: req.name,
+    ...(parent.aud !== undefined ? { aud: parent.aud } : {}),
   };
   const claims: TokenClaims =
     req.role === undefined
@@ -155,7 +171,7 @@ export async function issueChild(
     claims.epoch = store.currentEpoch();
   }
 
-  const token = await signToken(claims, secret);
+  const token = await signToken(claims, signingKey);
   await store.put({
     jti: claims.jti,
     parentJti: parent.jti,
