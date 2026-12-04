@@ -1,3 +1,4 @@
+import { TEST_SECRET } from "./helpers/secret.js";
 import { describe, expect, it } from "vitest";
 import { createPattern } from "../pattern.js";
 import { KvTokenStore } from "../store/index.js";
@@ -13,7 +14,7 @@ const root = {
 async function setup(options?: { requireRecord?: boolean }) {
   const kv = new FakeKv();
   const store = new KvTokenStore(kv, options);
-  const p = await createPattern({ secret: "s", store, roots: [root] });
+  const p = await createPattern({ secret: TEST_SECRET, store, roots: [root] });
   return { kv, store, p, root: p.roots[0]! };
 }
 
@@ -107,14 +108,14 @@ describe("KvTokenStore", () => {
 
   it("requireRecord rejects tokens minted outside the store", async () => {
     const { p } = await setup({ requireRecord: true });
-    const outside = await createPattern({ secret: "s", roots: [root] });
+    const outside = await createPattern({ secret: TEST_SECRET, roots: [root] });
     const d = await p.decide(outside.roots[0]!.token, "GET", "/x");
     expect(d).toEqual({ allow: false, reason: "revoked" });
   });
 
   it("without requireRecord, unknown tokens pass until revoked", async () => {
     const { p } = await setup();
-    const outside = await createPattern({ secret: "s", roots: [root] });
+    const outside = await createPattern({ secret: TEST_SECRET, roots: [root] });
     const token = outside.roots[0]!.token;
     expect((await p.decide(token, "GET", "/x")).allow).toBe(true);
     await p.revoke(outside.roots[0]!.claims.jti);
@@ -141,7 +142,7 @@ describe("KvTokenStore", () => {
     const kv = new FakeKv();
     const a = new KvTokenStore(kv, { prefix: "a:" });
     const b = new KvTokenStore(kv, { prefix: "b:" });
-    await createPattern({ secret: "s", store: a, roots: [root] });
+    await createPattern({ secret: TEST_SECRET, store: a, roots: [root] });
     expect(await a.list()).toHaveLength(1);
     expect(await b.list()).toHaveLength(0);
   });

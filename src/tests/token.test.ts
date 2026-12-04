@@ -1,9 +1,10 @@
+import { TEST_SECRET } from "./helpers/secret.js";
 import { describe, expect, it } from "vitest";
 import { decideFromClaims } from "../decide.js";
 import { signToken, verifyToken } from "../token.js";
 import type { TokenClaims } from "../types.js";
 
-const secret = "test-secret";
+const secret = TEST_SECRET;
 
 describe("token sign/verify", () => {
   it("round-trips", async () => {

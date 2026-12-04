@@ -1,3 +1,4 @@
+import { TEST_SECRET } from "./helpers/secret.js";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adminRoles, patternAdmin } from "../hono/admin/index.js";
@@ -6,7 +7,7 @@ import { KvRequestStore, KvTokenStore } from "../store/index.js";
 import type { Grant } from "../types.js";
 import { FakeKv } from "./helpers/fake-kv.js";
 
-const SECRET = "request-test-secret";
+const SECRET = TEST_SECRET;
 const ORIGIN = "http://localhost";
 const MEMBER: Grant[] = [
   { method: "GET", path: "/admin" },
@@ -21,6 +22,7 @@ function setup(opts: { requests?: boolean } = {}) {
     patternAdmin({
       basePath: "/admin",
       secret: () => SECRET,
+      bootstrap: "always",
       store: () => new KvTokenStore(kv, { requireRecord: true }),
       requests:
         opts.requests === false ? undefined : () => new KvRequestStore(kv),

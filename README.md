@@ -86,7 +86,7 @@ Path patterns:
 
 ```ts
 const pattern = await createPattern({
-  secret: env.PATTERN_SECRET, // long random string
+  secret: env.PATTERN_SECRET, // at least 32 bytes: openssl rand -base64 32
   store: new MemoryTokenStore(), // default if omitted
   roots: [
     /* optional StaticRoot[] minted at create time */
@@ -188,7 +188,7 @@ const pattern = await createPattern({
 });
 ```
 
-For local tests or ephemeral Workers, omit `store` (uses `MemoryTokenStore`).
+For local tests or ephemeral Workers, omit `store` (uses `MemoryTokenStore`). Its revocations are lost when the process or isolate restarts, so the first such instance logs a warning. Use `D1TokenStore` or `KvTokenStore` in production.
 
 ## Persist with Workers KV
 
@@ -214,6 +214,22 @@ await pattern.revoke(jti, { cascade: false }); // this token only
 KV is eventually consistent. A revoke, and with `requireRecord` a freshly minted token, can take about a minute to reach every location. Use D1 when that window matters.
 
 Revoking an unknown `jti` writes a tombstone with no expiry, so revoking a token minted elsewhere with the same secret still works.
+
+### Secrets, rotation, and audience
+
+`secret` must be at least 32 bytes of UTF-8, or `createPattern` throws. Generate one with `openssl rand -base64 32`.
+
+To rotate, deploy with the new value as `secret` and the old one in `previousSecrets`. New tokens are signed with `secret`, and both keys verify. Remove the old one when the tokens signed with it should stop working.
+
+```ts
+const pattern = await createPattern({
+  secret: env.PATTERN_SECRET,
+  previousSecrets: [env.PATTERN_SECRET_OLD],
+  store,
+});
+```
+
+`audience` stamps `aud` on every token the instance mints, and children inherit it. An instance created with an `audience` rejects tokens whose `aud` differs, so a token minted for one app does not work in another app that shares the secret. Root tokens last one year by default.
 
 ## Admin area (`patternAdmin`)
 
@@ -243,17 +259,19 @@ export default app;
 | --- | --- | --- |
 | `GET /login`, `POST /login`, `POST /logout` | anyone | Paste a token; it becomes an HttpOnly, `SameSite=Strict` cookie scoped to `basePath` |
 | `GET /session` | anyone | `200 { authenticated: true, name, kind, expiresAt, canManage }` when the caller's token opens `basePath`, else `401 { authenticated: false, reason }`. Lets pages outside `basePath`, which cannot read the HttpOnly cookie, show admin links: a same-origin `fetch()` still sends the cookie |
-| `POST /bootstrap` | holder of the secret (`X-Pattern-Secret` header) | Mints an owner token into the store |
+| `POST /bootstrap` | holder of the secret (`X-Pattern-Secret` header) | Mints an owner token into the store. Returns `409 already_bootstrapped` while an active owner exists, unless `bootstrap: "always"` |
 | `GET /manage/`, `POST /manage/`, `POST /manage/revoke` | owner | Management page: issue, list, revoke. Server-rendered with Hono JSX and plain form posts, no client script |
 | `GET /manage/tokens`, `POST /manage/tokens`, `POST /manage/tokens/:jti/revoke` | owner | JSON API behind the page |
 | anything else | per grants | Handed to `fallback`; `404` without one |
 
 | Role | Default grants | Default lifetime |
 | --- | --- | --- |
-| Owner (`delegation`, minted by bootstrap) | `GET` and `POST` on `<base>/**` | 365 days |
+| Owner (`delegation`, minted by bootstrap) | `GET` and `POST` on `<base>/**` | 90 days |
 | Member (`access`, issued on the page) | `GET <base>` | 30 days, capped at the owner's expiry |
 
-Override with `owner: { grants, days }` and `member: { grants, days }`. Owner and member tokens are [role tokens](#roles-change-grants-without-reissuing): they carry the role name, and their grants come from these options on every request. Changing `owner.grants` or `member.grants` and redeploying applies to tokens already issued, with no re-bootstrap or reissue. Tokens issued before 1.2.0 still have grants signed in and keep them; bootstrap a new owner once to move to roles. Other options: `cookieName` (default `pattern_admin`), `locale` (`"en"` or `"zh-Hant"`), `title`. Browsers without a token are sent to the login page; API clients get `401`/`403` JSON. Use a store with `requireRecord` so a token that is not registered, or was revoked, fails.
+Override with `owner: { grants, days }` and `member: { grants, days }`. Owner and member tokens are [role tokens](#roles-change-grants-without-reissuing): they carry the role name, and their grants come from these options on every request. Changing `owner.grants` or `member.grants` and redeploying applies to tokens already issued, with no re-bootstrap or reissue. Tokens issued before 1.2.0 still have grants signed in and keep them; to move an older deployment to roles, set `bootstrap: "always"`, bootstrap the new owner, then remove it. Other options: `cookieName` (default `pattern_admin`), `locale` (`"en"` or `"zh-Hant"`), `title`. Browsers without a token are sent to the login page; API clients get `401`/`403` JSON. Use a store with `requireRecord` so a token that is not registered, or was revoked, fails. Also: `audience` and `previousSecrets` (see [Secrets, rotation, and audience](#secrets-rotation-and-audience)); `bootstrap` (`"once"` by default, or `"always"`); `clientIp` (defaults to `CF-Connecting-IP`, which you should trust only behind Cloudflare); and `guard`, which runs before login, bootstrap, token requests and polls and can return a `Response` to refuse. This library does not count requests, so put rate limiting (for example a Cloudflare rate-limit rule) or a Turnstile check in `guard`.
+
+**CSRF.** A POST that carries the login cookie and an `Origin` other than the app's own gets `403 {"error":"cross_origin"}`, and so does one with no `Origin` that the browser marks `Sec-Fetch-Site: cross-site`. Bearer-authenticated requests, bootstrap, and anonymous token requests are exempt. Behind a proxy that rewrites the host, the origin the app sees must match the one the browser sends.
 
 Create the first owner token with the bundled CLI:
 
@@ -297,9 +315,9 @@ patternAdmin<Env>({
 The token is returned once, and a later poll gets `404`, as does a wrong secret or an expired request. Requests wait 30 minutes for a decision, and an approved token must be claimed within 10 minutes.
 
 - **The approved token is a child of the approving owner.** It cannot outlive that owner, and revoking the owner revokes it. It has fixed grants, so it does not follow the `member` config. It needs no admin roles to verify, since its grants are signed in.
-- **It is held in KV until claimed.** The raw token sits in the request record for at most the 10-minute approval window, so the KV namespace must be as protected as the tokens themselves.
+- **It is sealed in KV until claimed.** The approved token is encrypted with AES-GCM under a key derived from `secret` and bound to the request id, so reading the store alone yields no usable token. Approvals made before this version have to be requested again.
 - **An unclaimed token stays in the token list** until it expires. Revoke it there if the requester never came back.
-- **At most 50 requests wait at once.** A new request past that evicts the oldest pending one, so a flood cannot lock out new requesters, but it can push out legitimate ones. Rate-limit `POST /token-requests` at the platform (for example a rate-limit binding keyed by client IP).
+- **At most 50 requests wait at once, and 5 per requester** when the requester's address is known (`clientIp`). Past a requester's cap, that requester's own oldest request is evicted; past the global cap, the oldest pending request anywhere is. Owners see the address and User-Agent on the page. Guard `POST /token-requests` with `guard` (rate limit or Turnstile): the per-requester cap alone does not stop a flood from many addresses.
 - **Deciding is last-write-wins.** KV has no compare-and-set, so two owners deciding the same request at once can both succeed.
 - **Two polls that arrive together** can both get the same token. They never get two different ones.
 - `KvRequestStore` needs a KV namespace with `delete`, such as a Workers `KVNamespace`.

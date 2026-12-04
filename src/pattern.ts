@@ -7,7 +7,13 @@ import {
   MemoryTokenStore,
   type TokenStore,
 } from "./store/index.js";
-import { newJti, signToken, verifyToken } from "./token.js";
+import {
+  assertSecret,
+  audienceMatches,
+  newJti,
+  signToken,
+  verifyToken,
+} from "./token.js";
 import type {
   Decision,
   DenyReason,
@@ -40,6 +46,8 @@ export type StaticRoot = StaticRootBase &
 
 export interface CreatePatternOptions {
   secret: string;
+  previousSecrets?: readonly string[];
+  audience?: string;
   store?: TokenStore;
   roots?: StaticRoot[];
   /**
@@ -72,9 +80,29 @@ export interface Pattern {
   mintRoot(root: StaticRoot): Promise<{ token: string; claims: TokenClaims }>;
 }
 
+const ROOT_TTL_SECONDS = 60 * 60 * 24 * 365;
+
+let warnedMemoryStore = false;
+
+function warnMemoryStoreOnce() {
+  if (warnedMemoryStore) return;
+  warnedMemoryStore = true;
+  console.warn(
+    "[@dytsou/pattern] createPattern has no store, so revocations live in memory and are lost when the process or isolate restarts. Pass a durable store (D1TokenStore or KvTokenStore) in production.",
+  );
+}
+
 export async function createPattern(
   opts: CreatePatternOptions,
 ): Promise<Pattern> {
+  assertSecret(opts.secret);
+  const previous = opts.previousSecrets ?? [];
+  for (const old of previous) assertSecret(old, "previousSecrets entry");
+  if (opts.audience !== undefined && opts.audience.length === 0) {
+    throw new Error("audience must not be empty");
+  }
+  const verifyKeys: readonly string[] = [opts.secret, ...previous];
+  if (!opts.store) warnMemoryStoreOnce();
   const store = opts.store ?? new MemoryTokenStore();
   const roots: Pattern["roots"] = [];
 
@@ -86,11 +114,11 @@ export async function createPattern(
       const base = {
         jti: newJti(),
         kind: root.kind ?? "delegation",
-        exp:
-          root.exp ?? Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 365 * 10,
+        exp: root.exp ?? Math.floor(Date.now() / 1000) + ROOT_TTL_SECONDS,
         depth: 0,
         maxDepth: root.maxDepth ?? 8,
         name: root.name,
+        ...(opts.audience !== undefined ? { aud: opts.audience } : {}),
       };
       let claims: TokenClaims;
       if (root.role !== undefined) {
@@ -129,8 +157,11 @@ export async function createPattern(
       return { token, claims: resolveRole(claims, opts.roles) ?? claims };
     },
     async verify(raw, now = Date.now()) {
-      const v = await verifyToken(raw, opts.secret, now);
+      const v = await verifyToken(raw, verifyKeys, now);
       if (!v.ok) return { ok: false, reason: v.reason };
+      if (!audienceMatches(v.claims, opts.audience)) {
+        return { ok: false, reason: "invalid_token" };
+      }
       if (isEpochTokenStore(store)) {
         if (!epochAllows(v.claims.epoch, store.currentEpoch())) {
           return { ok: false, reason: "revoked" };
@@ -149,7 +180,7 @@ export async function createPattern(
       return decideFromClaims(v.claims, method, path);
     },
     async issue(req, now) {
-      return issueChild(req, opts.secret, store, now, opts.roles);
+      return issueChild(req, verifyKeys, store, now, opts.roles, opts.audience);
     },
     async revoke(jti, o) {
       await store.revoke(jti, o?.cascade ?? true);

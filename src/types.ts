@@ -28,6 +28,7 @@ export interface TokenClaims {
   name?: string;
   /** Stamped when using EpochTokenStore; must match store.currentEpoch(). */
   epoch?: number;
+  aud?: string;
   /**
    * Named role. When set, `grants` and `delegatable` are not taken from the token:
    * `Pattern.verify` fills them from the `roles` option at verify time, so changing a

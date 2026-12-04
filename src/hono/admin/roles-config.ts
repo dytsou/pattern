@@ -18,7 +18,7 @@ export function resolveRoleSettings(
         { method: "GET", path: `${base}/**` },
         { method: "POST", path: `${base}/**` },
       ],
-      days: options.owner?.days ?? 365,
+      days: options.owner?.days ?? 90,
     },
     member: {
       grants: options.member?.grants ?? [{ method: "GET", path: base }],

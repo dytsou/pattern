@@ -26,8 +26,13 @@ export function requestRoutes<E extends Env>(
   const { base } = config;
 
   app.post(`${base}/token-requests`, async (c) => {
+    const refused = await config.guard?.(c, "token-request");
+    if (refused) return refused;
     const body = await readJson<RequestInput>(c);
-    const result = await service.createRequest(requestsFor(c), body);
+    const result = await service.createRequest(requestsFor(c), body, {
+      clientIp: config.clientIp(c),
+      userAgent: c.req.header("User-Agent"),
+    });
     if (!result.ok) {
       return noStore(
         c.json({ error: result.error }, STATUS[result.error] ?? 400),
@@ -47,6 +52,8 @@ export function requestRoutes<E extends Env>(
   });
 
   app.get(`${base}/token-requests/:id`, async (c) => {
+    const refused = await config.guard?.(c, "token-poll");
+    if (refused) return refused;
     const s = await service.session(c);
     const claimed = await service.pollRequest(
       s,

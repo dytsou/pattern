@@ -1,3 +1,4 @@
+import { TEST_SECRET } from "./helpers/secret.js";
 import { describe, expect, it } from "vitest";
 import { createPattern } from "../pattern.js";
 import { EpochTokenStore } from "../store/index.js";
@@ -14,7 +15,7 @@ describe("EpochTokenStore", () => {
   it("denies tokens missing a finite claims.epoch", async () => {
     const store = new EpochTokenStore();
     const p = await createPattern({
-      secret: "epoch-missing",
+      secret: TEST_SECRET,
       store,
       roots: [
         {
@@ -32,7 +33,7 @@ describe("EpochTokenStore", () => {
       maxDepth: 8,
       // epoch omitted
     };
-    const token = await signToken(claims, "epoch-missing");
+    const token = await signToken(claims, TEST_SECRET);
     const d = await p.decide(token, "GET", "/x");
     expect(d.allow).toBe(false);
     if (!d.allow) expect(d.reason).toBe("revoked");
@@ -41,7 +42,7 @@ describe("EpochTokenStore", () => {
   it("rejects issue when parent epoch is stale after bump", async () => {
     const store = new EpochTokenStore();
     const p = await createPattern({
-      secret: "epoch-issue",
+      secret: TEST_SECRET,
       store,
       roots: [
         {
@@ -65,7 +66,7 @@ describe("EpochTokenStore", () => {
   it("bump on revoke invalidates all prior tokens", async () => {
     const store = new EpochTokenStore();
     const p = await createPattern({
-      secret: "epoch",
+      secret: TEST_SECRET,
       store,
       roots: [
         {

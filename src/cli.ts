@@ -60,6 +60,11 @@ try {
     `Cannot reach ${site}: ${(error as Error).cause ?? (error as Error).message}`,
   );
 }
+if (res.status === 409) {
+  fail(
+    'An active owner already exists. Revoke it first, or deploy with bootstrap: "always" to mint another.',
+  );
+}
 if (!res.ok) fail(`Bootstrap failed: ${res.status} ${await res.text()}`);
 const { token, jti, expiresAt } = (await res.json()) as {
   token: string;

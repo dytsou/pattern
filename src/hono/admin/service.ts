@@ -7,6 +7,7 @@ import type { TokenRecord } from "../../store/types.js";
 import type { Grant, HttpMethod, TokenClaims } from "../../types.js";
 import { clampDays } from "./http.js";
 import type { AdminConfig, ListableTokenStore } from "./options.js";
+import { openToken, sealToken } from "./seal.js";
 import { rolesFor } from "./roles-config.js";
 
 const DAY = 86400;
@@ -21,6 +22,8 @@ const APPROVAL_TTL = 10 * 60;
  * to make room. The count is approximate under concurrency.
  */
 const MAX_PENDING = 50;
+const MAX_PENDING_PER_CLIENT = 5;
+const MAX_USER_AGENT = 200;
 const MAX_NAME = 100;
 const MAX_GRANTS = 50;
 const METHODS: readonly string[] = [
@@ -39,6 +42,12 @@ export interface Session {
   store: ListableTokenStore;
   token: string;
   claims?: TokenClaims;
+  keys: readonly string[];
+}
+
+export interface RequestOrigin {
+  clientIp?: string;
+  userAgent?: string;
 }
 
 export type Issued =
@@ -117,16 +126,25 @@ export function createService<E extends Env>(config: AdminConfig<E>) {
     let s = sessions.get(c.req.raw);
     if (!s) {
       const store = config.store(c);
+      const secret = config.secret(c);
+      const previous = config.previousSecrets?.(c) ?? [];
       const pattern = await createPattern({
-        secret: config.secret(c),
+        secret,
+        previousSecrets: previous,
         store,
         roles,
+        audience: config.audience,
       });
-      s = { store, pattern, token: "" };
+      s = { store, pattern, token: "", keys: [secret, ...previous] };
       sessions.set(c.req.raw, s);
     }
     return s;
   };
+
+  const hasActiveOwner = async (s: Session): Promise<boolean> =>
+    (await s.store.list()).some(
+      (r) => r.role === "owner" && !r.revokedAt && r.expiresAt > now(),
+    );
 
   const mintOwner = (s: Session, name: string | undefined, days: unknown) =>
     s.pattern.mintRoot({
@@ -191,6 +209,7 @@ export function createService<E extends Env>(config: AdminConfig<E>) {
   const createRequest = async (
     requests: RequestStore,
     input: RequestInput,
+    origin: RequestOrigin = {},
   ): Promise<
     | { ok: true; id: string; pollSecret: string; expiresAt: number }
     | { ok: false; error: string }
@@ -211,11 +230,21 @@ export function createService<E extends Env>(config: AdminConfig<E>) {
 
     // Make room by evicting the oldest pending requests, so a flood cannot lock out new
     // requesters for the whole wait.
-    const pending = (await requests.list())
+    let open = (await requests.list())
       .filter((r) => r.status === "pending" && r.expiresAt > now())
       .sort((a, b) => a.createdAt - b.createdAt);
-    const excess = pending.length - MAX_PENDING + 1;
-    for (const old of pending.slice(0, Math.max(0, excess))) {
+    if (origin.clientIp) {
+      const mine = open.filter((r) => r.clientIp === origin.clientIp);
+      const evict = new Set(
+        mine
+          .slice(0, Math.max(0, mine.length - MAX_PENDING_PER_CLIENT + 1))
+          .map((r) => r.id),
+      );
+      for (const id of evict) await requests.delete(id);
+      open = open.filter((r) => !evict.has(r.id));
+    }
+    const excess = open.length - MAX_PENDING + 1;
+    for (const old of open.slice(0, Math.max(0, excess))) {
       await requests.delete(old.id);
     }
 
@@ -232,6 +261,10 @@ export function createService<E extends Env>(config: AdminConfig<E>) {
       status: "pending",
       createdAt: Date.now(),
       expiresAt: now() + REQUEST_TTL,
+      ...(origin.clientIp ? { clientIp: origin.clientIp } : {}),
+      ...(origin.userAgent
+        ? { userAgent: origin.userAgent.slice(0, MAX_USER_AGENT) }
+        : {}),
     };
     await requests.put(request);
     return {
@@ -267,11 +300,13 @@ export function createService<E extends Env>(config: AdminConfig<E>) {
     // same token. That is the same token twice, never two different ones.
     await requests.delete(id);
     if (!r.approvedToken) return null;
-    const checked = await s.pattern.verify(r.approvedToken);
+    const token = await openToken(r.approvedToken, s.keys, r.id);
+    if (!token) return null;
+    const checked = await s.pattern.verify(token);
     if (!checked.ok) return null;
     return {
       status: "approved",
-      token: r.approvedToken,
+      token,
       jti: checked.claims.jti,
       expiresAt: checked.claims.exp,
     };
@@ -337,7 +372,7 @@ export function createService<E extends Env>(config: AdminConfig<E>) {
       status: "approved",
       approvedGrants: grants,
       approvedDays,
-      approvedToken: issued.token,
+      approvedToken: await sealToken(issued.token, s.keys, r.id),
       expiresAt: now() + APPROVAL_TTL,
     });
     return { ok: true };
@@ -345,6 +380,7 @@ export function createService<E extends Env>(config: AdminConfig<E>) {
 
   return {
     session,
+    hasActiveOwner,
     mintOwner,
     listTokens,
     issueMember,

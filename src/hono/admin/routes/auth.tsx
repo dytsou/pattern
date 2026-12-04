@@ -18,6 +18,8 @@ export function authRoutes<E extends Env>(
   );
 
   app.post(`${base}/login`, async (c) => {
+    const refused = await config.guard?.(c, "login");
+    if (refused) return refused;
     const token = ((await readForm(c)).token ?? "").trim();
     const { pattern } = await service.session(c);
     const decision = await pattern.decide(token, "GET", base);
@@ -72,12 +74,17 @@ export function authRoutes<E extends Env>(
   });
 
   app.post(`${base}/bootstrap`, async (c) => {
+    const refused = await config.guard?.(c, "bootstrap");
+    if (refused) return refused;
     const given = c.req.header("X-Pattern-Secret") ?? "";
     if (!(await sameSecret(given, config.secret(c)))) {
       return c.json({ error: "forbidden" }, 403);
     }
-    const body = await readJson<{ name: string; days: number }>(c);
     const s = await service.session(c);
+    if (config.bootstrap === "once" && (await service.hasActiveOwner(s))) {
+      return noStore(c.json({ error: "already_bootstrapped" }, 409));
+    }
+    const body = await readJson<{ name: string; days: number }>(c);
     const { token, claims } = await service.mintOwner(s, body.name, body.days);
     return noStore(c.json({ token, jti: claims.jti, expiresAt: claims.exp }));
   });

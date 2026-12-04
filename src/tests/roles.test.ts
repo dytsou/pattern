@@ -1,3 +1,4 @@
+import { TEST_SECRET } from "./helpers/secret.js";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { patternAdmin } from "../hono/admin/index.js";
@@ -7,7 +8,7 @@ import { verifyToken } from "../token.js";
 import type { Grant, Roles } from "../types.js";
 import { FakeKv } from "./helpers/fake-kv.js";
 
-const SECRET = "roles-secret";
+const SECRET = TEST_SECRET;
 const now = () => Math.floor(Date.now() / 1000);
 
 describe("roles", () => {

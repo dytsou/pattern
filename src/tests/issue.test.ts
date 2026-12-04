@@ -1,10 +1,11 @@
+import { TEST_SECRET } from "./helpers/secret.js";
 import { describe, expect, it } from "vitest";
 import { createPattern } from "../pattern.js";
 
 describe("issue", () => {
   it("access token cannot issue (AE2)", async () => {
     const p = await createPattern({
-      secret: "s",
+      secret: TEST_SECRET,
       roots: [
         {
           name: "root",
@@ -34,7 +35,7 @@ describe("issue", () => {
 
   it("rejects over-scope with diff", async () => {
     const p = await createPattern({
-      secret: "s",
+      secret: TEST_SECRET,
       roots: [
         {
           kind: "delegation",
@@ -58,7 +59,7 @@ describe("issue", () => {
 
   it("rejects child exp > parent (AE3)", async () => {
     const p = await createPattern({
-      secret: "s",
+      secret: TEST_SECRET,
       roots: [
         {
           kind: "delegation",
