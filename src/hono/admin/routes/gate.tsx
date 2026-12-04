@@ -1,4 +1,5 @@
 import type { Context, Env, Hono } from "hono";
+import { denyStatus } from "../../../decide.js";
 import type { HttpMethod } from "../../../types.js";
 import { readToken } from "../http.js";
 import type { AdminConfig } from "../options.js";
@@ -37,7 +38,7 @@ export function gateRoutes<E extends Env>(
       return c.html(<ForbiddenPage ctx={{ m, base }} />, 403);
     }
     if (wantsHtml) return c.redirect(`${base}/login`, 303);
-    return c.json({ error: decision.reason }, forbidden ? 403 : 401);
+    return c.json({ error: decision.reason }, denyStatus(decision.reason));
   };
 
   app.use(base, gate);
