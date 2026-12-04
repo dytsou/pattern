@@ -62,7 +62,7 @@ Call your API with:
 Authorization: Bearer <token>
 ```
 
-Without a matching grant (or with a missing/invalid/revoked token), the middleware responds `401` and `{ "error": "<reason>" }`.
+Without a matching grant, the middleware responds `403`. A missing, invalid, expired, or revoked token gets `401`. Either way the body is `{ "error": "<reason>" }`. A path containing an encoded slash (`%2F`) or backslash (`%5C`) is denied as `path_not_allowed`, because a route may decode it into a separator that the grant did not cover.
 
 ## Concepts
 

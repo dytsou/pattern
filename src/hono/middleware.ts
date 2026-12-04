@@ -1,4 +1,5 @@
 import type { Context, MiddlewareHandler, Next } from "hono";
+import { denyStatus } from "../decide.js";
 import type { Pattern } from "../pattern.js";
 import type { Decision, HttpMethod } from "../types.js";
 
@@ -28,7 +29,7 @@ export function patternMiddleware(pattern: Pattern): MiddlewareHandler {
     const decision = await pattern.decide(token, method, path);
     c.set("patternDecision", decision);
     if (!decision.allow) {
-      return c.json({ error: decision.reason }, 401);
+      return c.json({ error: decision.reason }, denyStatus(decision.reason));
     }
     await next();
   };
