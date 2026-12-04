@@ -29,7 +29,7 @@ describe("hono middleware", () => {
     const deny = await app.request("http://localhost/admin", {
       headers: { Authorization: `Bearer ${token}` },
     });
-    expect(deny.status).toBe(401);
+    expect(deny.status).toBe(403);
 
     const missing = await app.request("http://localhost/docs/a");
     expect(missing.status).toBe(401);

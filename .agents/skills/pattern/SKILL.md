@@ -73,7 +73,7 @@ app.use("*", async (c, next) => {
 });
 ```
 
-Clients send `Authorization: Bearer <token>`. Middleware returns `401` + `{ error: <DenyReason> }` on failure.
+Clients send `Authorization: Bearer <token>`. Middleware returns `403` (valid token, no matching grant) or `401` (missing, invalid, expired, or revoked token), each with `{ error: <DenyReason> }`. Paths containing `%2F` or `%5C` are denied, since they can decode into a separator that a one-segment grant did not cover.
 
 For ephemeral/local use, omit `store` (defaults to `MemoryTokenStore`). Its revocations are lost on restart (a warning is logged once); use `D1TokenStore` or `KvTokenStore` in production.
 
