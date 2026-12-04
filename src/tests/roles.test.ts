@@ -3,10 +3,11 @@ import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { patternAdmin } from "../hono/admin/index.js";
 import { createPattern } from "../pattern.js";
-import { KvTokenStore, MemoryTokenStore } from "../store/index.js";
+import { MemoryTokenStore } from "../store/index.js";
 import { verifyToken } from "../token.js";
 import type { Grant, Roles } from "../types.js";
 import { FakeKv } from "./helpers/fake-kv.js";
+import { mountAdmin } from "./helpers/admin-app.js";
 
 const SECRET = TEST_SECRET;
 const now = () => Math.floor(Date.now() / 1000);
@@ -270,20 +271,8 @@ describe("roles", () => {
 });
 
 describe("patternAdmin roles", () => {
-  const app = (kv: FakeKv, member: Grant[]) => {
-    const a = new Hono();
-    a.route(
-      "/",
-      patternAdmin({
-        basePath: "/admin",
-        secret: () => SECRET,
-        store: () => new KvTokenStore(kv, { requireRecord: true }),
-        member: { grants: member },
-        fallback: (c) => c.text("ok"),
-      }),
-    );
-    return a;
-  };
+  const app = (kv: FakeKv, member: Grant[]) =>
+    mountAdmin({ kv, member: { grants: member }, requests: undefined }).app;
 
   it("applies changed member grants without re-bootstrap or reissue", async () => {
     const kv = new FakeKv();
