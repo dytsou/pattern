@@ -1,6 +1,6 @@
 {
   "name": "@dytsou/pattern",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Edge PAT auth for Cloudflare Workers \u2014 path\u00d7method ACL, hierarchical issuance, exact revoke",
   "type": "module",
   "main": "./dist/index.js",
