@@ -1,25 +1,8 @@
-export interface CounterStore {
-  increment(key: string, expiresAt: number): Promise<number>;
-}
-
-export interface RateLimitHit {
-  allowed: boolean;
-  count: number;
-  limit: number;
-  retryAfter: number;
-}
-
-export interface RateLimiterOptions {
-  store: CounterStore;
-  limit: number;
-  windowSeconds: number;
-  prefix?: string;
-  now?: () => number;
-}
-
-export interface RateLimiter {
-  hit(key: string): Promise<RateLimitHit>;
-}
+import type { RateLimiterOptions, RateLimiter } from "./limiter/types.js";
+export type { CounterStore } from "./limiter/types.js";
+export type { RateLimitHit } from "./limiter/types.js";
+export type { RateLimiterOptions } from "./limiter/types.js";
+export type { RateLimiter } from "./limiter/types.js";
 
 export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
   const { store, limit, windowSeconds } = options;
@@ -43,20 +26,4 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
     },
   };
 }
-
-export class MemoryCounterStore implements CounterStore {
-  private readonly rows = new Map<string, { n: number; expiresAt: number }>();
-
-  constructor(private readonly now: () => number = () => Date.now() / 1000) {}
-
-  increment(key: string, expiresAt: number): Promise<number> {
-    const current = this.now();
-    for (const [k, row] of this.rows) {
-      if (row.expiresAt <= current) this.rows.delete(k);
-    }
-    const row = this.rows.get(key) ?? { n: 0, expiresAt };
-    row.n += 1;
-    this.rows.set(key, row);
-    return Promise.resolve(row.n);
-  }
-}
+export { MemoryCounterStore } from "./limiter/MemoryCounterStore.js";

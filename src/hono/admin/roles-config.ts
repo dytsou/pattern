@@ -1,45 +1,10 @@
-import type { Grant, Roles } from "../../types.js";
-import { normalizeBase } from "./http.js";
-
-export interface RoleOptions {
-  basePath: string;
-  owner?: { grants?: Grant[]; days?: number };
-  member?: { grants?: Grant[]; days?: number };
-}
-
-export interface RoleSettings {
-  owner: { grants: Grant[]; days: number };
-  member: { grants: Grant[]; days: number };
-}
-
-/** The owner and member grants and lifetimes, with defaults filled in for `basePath`. */
-export function resolveRoleSettings(options: RoleOptions): RoleSettings {
-  const base = normalizeBase(options.basePath);
-  return {
-    owner: {
-      grants: options.owner?.grants ?? [
-        { method: "GET", path: `${base}/**` },
-        { method: "POST", path: `${base}/**` },
-      ],
-      days: options.owner?.days ?? 90,
-    },
-    member: {
-      grants: options.member?.grants ?? [{ method: "GET", path: base }],
-      days: options.member?.days ?? 30,
-    },
-  };
-}
-
-/** The roles that owner and member tokens are signed with. */
-export function rolesFor(settings: RoleSettings): Roles {
-  return {
-    owner: {
-      grants: settings.owner.grants,
-      delegatable: settings.member.grants,
-    },
-    member: { grants: settings.member.grants },
-  };
-}
+import type { Roles } from "../../types.js";
+import type { RoleOptions } from "./roles-config/types.js";
+import { rolesFor, resolveRoleSettings } from "./roles-config/helpers.js";
+export type { RoleOptions } from "./roles-config/types.js";
+export type { RoleSettings } from "./roles-config/types.js";
+export { resolveRoleSettings } from "./roles-config/helpers.js";
+export { rolesFor } from "./roles-config/helpers.js";
 
 /**
  * Roles for verifying owner and member tokens outside patternAdmin, such as an app's own API

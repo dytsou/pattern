@@ -8,6 +8,8 @@ import { ManageNoticeView, type ManageNotice } from "./manage-notice.js";
 import { RequestSection } from "./request-section.js";
 import { pageHeader, wide } from "./styles/page.js";
 import { TokenTable } from "./token-table.js";
+import { useManageNotices } from "./manage-page/useManageNotices.js";
+export { useManageNotices } from "./manage-page/useManageNotices.js";
 
 export const ManagePage: FC<{
   ctx: ViewCtx;
@@ -19,9 +21,7 @@ export const ManagePage: FC<{
   notice?: ManageNotice;
 }> = ({ ctx, defaultDays, tokens, requests, self, notice }) => {
   const { m, base } = ctx;
-  const decisionNotice = notice?.kind === "decision_error" ? notice : undefined;
-  const issueNotice =
-    notice && decisionNotice === undefined ? notice : undefined;
+  const { issueNotice, decisionNotice } = useManageNotices(notice);
   return (
     <Layout m={m} title={m.manageTitle}>
       <main class={wide}>

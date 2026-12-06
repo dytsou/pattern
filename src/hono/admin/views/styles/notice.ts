@@ -1,12 +1,12 @@
 import { css } from "hono/css";
 
-export const error = css`
+export const error: Promise<string> = css`
   color: var(--bad);
   margin: 0;
 `;
 
 /** The freshly issued token, shown once. */
-export const issued = css`
+export const issued: Promise<string> = css`
   display: grid;
   gap: 8px;
   margin-top: 14px;
@@ -16,7 +16,7 @@ export const issued = css`
 `;
 
 /** Keeps the copy button at its natural width under the token. */
-export const copyRow = css`
+export const copyRow: Promise<string> = css`
   display: flex;
   justify-content: flex-start;
 `;

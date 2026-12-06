@@ -8,6 +8,7 @@ import type { AdminConfig } from "./options.js";
 import { createRequestService } from "./request-service.js";
 import { rolesFor } from "./roles-config.js";
 import type { Issued, Session } from "./session.js";
+import type { AdminService } from "./service/types.js";
 
 export type {
   Claimed,
@@ -18,7 +19,9 @@ export type {
 } from "./session.js";
 
 /** Token operations behind both the management page and the JSON API. */
-export function createService<E extends Env>(config: AdminConfig<E>) {
+export function createService<E extends Env>(
+  config: AdminConfig<E>,
+): AdminService<E> {
   const sessions = new WeakMap<Request, Session>();
   /* Owner and member tokens carry only a role name. Their grants come from this
      config, which is fixed when patternAdmin() is called. Changing `owner`/`member`
@@ -118,5 +121,4 @@ export function createService<E extends Env>(config: AdminConfig<E>) {
     ...createRequestService(config),
   };
 }
-
-export type AdminService<E extends Env> = ReturnType<typeof createService<E>>;
+export type { AdminService } from "./service/types.js";

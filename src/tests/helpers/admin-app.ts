@@ -11,7 +11,14 @@ export const ORIGIN = "http://localhost";
 
 export type AdminAppOptions = Partial<PatternAdminOptions> & { kv?: FakeKv };
 
-export function mountAdmin(options: AdminAppOptions = {}) {
+export function mountAdmin(options: AdminAppOptions = {}): {
+  app: Hono;
+  kv: FakeKv;
+  call: (
+    path: string,
+    init?: RequestInit & { token?: string },
+  ) => Response | Promise<Response>;
+} {
   const { kv: givenKv, ...rest } = options;
   const kv = givenKv ?? new FakeKv();
   const app = new Hono();

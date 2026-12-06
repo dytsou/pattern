@@ -1,58 +1,14 @@
+import { fromBase64Url, isEcPublicJwk } from "./jwk.js";
+import type { ProofInput, ProofResult } from "./proof/types.js";
 import {
-  type EcPublicJwk,
-  fromBase64Url,
-  isEcPublicJwk,
-  toBase64Url,
-} from "./jwk.js";
-
-export type ProofDenyReason =
-  | "invalid_proof"
-  | "proof_mismatch"
-  | "proof_stale"
-  | "ath_mismatch";
-
-export type ProofResult =
-  | { ok: true; jwk: EcPublicJwk; jti: string }
-  | { ok: false; reason: ProofDenyReason };
-
-export interface ProofInput {
-  method: string;
-  url: string;
-  accessToken: string;
-  nowSeconds: number;
-  maxAgeSeconds: number;
-  clockSkewSeconds: number;
-}
-
-const encoder = new TextEncoder();
-
-async function accessTokenHash(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(token));
-  return toBase64Url(new Uint8Array(digest));
-}
-
-function parseJson(part: string): Record<string, unknown> | null {
-  try {
-    const value: unknown = JSON.parse(
-      new TextDecoder().decode(fromBase64Url(part)),
-    );
-    return value && typeof value === "object"
-      ? (value as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function sameTarget(htu: string, url: string): boolean {
-  try {
-    const a = new URL(htu);
-    const b = new URL(url);
-    return a.origin === b.origin && a.pathname === b.pathname;
-  } catch {
-    return false;
-  }
-}
+  parseJson,
+  encoder,
+  sameTarget,
+  accessTokenHash,
+} from "./proof/helpers.js";
+export type { ProofDenyReason } from "./proof/types.js";
+export type { ProofResult } from "./proof/types.js";
+export type { ProofInput } from "./proof/types.js";
 
 export async function verifyProof(
   proof: string,

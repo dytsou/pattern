@@ -1,30 +1,8 @@
 import { matchPath } from "./path.js";
-import type {
-  Decision,
-  DenyReason,
-  Grant,
-  HttpMethod,
-  TokenClaims,
-} from "./types.js";
-
-const ENCODED_SEPARATOR = /%(?:2f|5c)/i;
-
-export function grantsAllow(
-  grants: Grant[],
-  method: HttpMethod,
-  path: string,
-): boolean {
-  if (ENCODED_SEPARATOR.test(path)) return false;
-  return grants.some((g) => g.method === method && matchPath(g.path, path));
-}
-
-export function denyStatus(reason: DenyReason): 401 | 403 {
-  return reason === "method_not_allowed" ||
-    reason === "path_not_allowed" ||
-    reason === "not_delegatable"
-    ? 403
-    : 401;
-}
+import type { Decision, HttpMethod, TokenClaims } from "./types.js";
+import { ENCODED_SEPARATOR, grantsAllow } from "./decide/helpers.js";
+export { grantsAllow } from "./decide/helpers.js";
+export { denyStatus } from "./decide/helpers.js";
 
 /** Joint allowlist decision from verified claims. */
 export function decideFromClaims(

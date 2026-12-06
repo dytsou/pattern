@@ -10,7 +10,7 @@ export function authRoutes<E extends Env>(
   app: Hono<E>,
   config: AdminConfig<E>,
   service: AdminService<E>,
-) {
+): void {
   const { base, m, cookie, heading } = config;
 
   app.get(`${base}/login`, (c) =>

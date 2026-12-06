@@ -16,7 +16,7 @@ export function manageRoutes<E extends Env>(
   config: AdminConfig<E>,
   service: AdminService<E>,
   requestsFor?: (c: Context<E>) => RequestStore,
-) {
+): void {
   const { base, m } = config;
 
   const render = async (

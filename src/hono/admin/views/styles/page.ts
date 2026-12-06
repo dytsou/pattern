@@ -1,7 +1,7 @@
 import { css } from "hono/css";
 
 /** A centered single column, for login and error pages. */
-export const narrow = css`
+export const narrow: Promise<string> = css`
   width: min(28rem, 100%);
   margin: 10vh auto 0;
   display: grid;
@@ -13,7 +13,7 @@ export const narrow = css`
 `;
 
 /** The management page column. */
-export const wide = css`
+export const wide: Promise<string> = css`
   max-width: 64rem;
   margin: 0 auto;
   display: grid;
@@ -28,7 +28,7 @@ export const wide = css`
   }
 `;
 
-export const pageHeader = css`
+export const pageHeader: Promise<string> = css`
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -36,6 +36,6 @@ export const pageHeader = css`
   justify-content: space-between;
 `;
 
-export const muted = css`
+export const muted: Promise<string> = css`
   color: var(--muted);
 `;
