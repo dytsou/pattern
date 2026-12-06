@@ -12,57 +12,26 @@ import type {
   RequestOrigin,
   Session,
 } from "./session.js";
+import type { RequestService } from "./request-service/types.js";
+import {
+  MAX_NAME,
+  MAX_PENDING_PER_CLIENT,
+  MAX_PENDING,
+  sha256Hex,
+  REQUEST_TTL,
+  MAX_USER_AGENT,
+  APPROVAL_TTL,
+} from "./request-service/helpers.js";
+import {
+  newPollSecret,
+  takeByDelete,
+  decideOnce,
+} from "./request-service/effects.js";
+export type { RequestService } from "./request-service/types.js";
 
-/** How long a request waits for a decision. */
-const REQUEST_TTL = 30 * 60;
-/** How long an approved request waits to be claimed. */
-const APPROVAL_TTL = 10 * 60;
-/**
- * Pending requests kept at once. Requests are anonymous, so the oldest pending one is evicted
- * to make room. The count is approximate under concurrency.
- */
-const MAX_PENDING = 50;
-const MAX_PENDING_PER_CLIENT = 5;
-const MAX_USER_AGENT = 200;
-const MAX_NAME = 100;
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(text),
-  );
-  return hex(new Uint8Array(digest));
-}
-
-function newPollSecret(): string {
-  return hex(crypto.getRandomValues(new Uint8Array(32)));
-}
-
-function hex(bytes: Uint8Array): string {
-  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** Writes a decision. Only a pending request can be decided, so the compare-and-set is from pending. */
-async function decideOnce(
-  requests: RequestStore,
-  next: TokenRequest,
-): Promise<boolean> {
-  if (requests.compareAndSetStatus) {
-    return requests.compareAndSetStatus(next.id, "pending", next);
-  }
-  await requests.put(next);
-  return true;
-}
-
-async function takeByDelete(
-  requests: RequestStore,
-  id: string,
-  r: TokenRequest,
-): Promise<TokenRequest> {
-  await requests.delete(id);
-  return r;
-}
-
-export function createRequestService<E extends Env>(config: AdminConfig<E>) {
+export function createRequestService<E extends Env>(
+  config: AdminConfig<E>,
+): RequestService {
   /** Records an anonymous request. Its grants may not exceed the member grants. */
   const createRequest = async (
     requests: RequestStore,

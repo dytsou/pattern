@@ -1,7 +1,7 @@
 import { css } from "hono/css";
 
 /** Page-wide tokens and element defaults. Applied once, on <body>. */
-export const theme = css`
+export const theme: Promise<string> = css`
   :-hono-global {
     :root {
       color-scheme: light dark;

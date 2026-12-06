@@ -2,8 +2,9 @@ import type { KVLike } from "../../store/index.js";
 
 /** Fake KV: expiring entries and small list pages, so pagination is exercised. */
 export class FakeKv implements KVLike {
-  readonly entries = new Map<string, { value: string; expiresAt?: number }>();
-  now = () => Math.floor(Date.now() / 1000);
+  readonly entries: Map<string, { value: string; expiresAt?: number }> =
+    new Map();
+  now: () => number = () => Math.floor(Date.now() / 1000);
 
   get(key: string, _type: "json"): Promise<unknown> {
     const entry = this.live(key);
@@ -27,7 +28,16 @@ export class FakeKv implements KVLike {
     return Promise.resolve();
   }
 
-  list({ prefix, cursor }: { prefix: string; cursor?: string }) {
+  list({
+    prefix,
+    cursor,
+  }: {
+    prefix: string;
+    cursor?: string;
+  }): Promise<
+    | { keys: { name: string }[]; list_complete: false; cursor: string }
+    | { keys: { name: string }[]; list_complete: true }
+  > {
     const names = [...this.entries.keys()]
       .filter((k) => k.startsWith(prefix) && this.live(k))
       .sort();

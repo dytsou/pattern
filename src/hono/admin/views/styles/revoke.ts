@@ -1,7 +1,7 @@
 import { css } from "hono/css";
 
 /** A disclosure that reveals the confirm button, so revoking takes two deliberate clicks. */
-export const disclosure = css`
+export const disclosure: Promise<string> = css`
   summary {
     cursor: pointer;
     list-style: none;

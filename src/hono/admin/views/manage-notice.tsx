@@ -3,50 +3,44 @@ import type { ViewCtx } from "./context.js";
 import { CopyButton } from "./copy-button.js";
 import { tokenArea } from "./styles/form.js";
 import { copyRow, error, issued } from "./styles/notice.js";
-
-/** What a POST to the management page produced, shown on that page. */
-export type ManageNotice =
-  | { kind: "issued"; token: string; name: string }
-  | { kind: "error"; message: string }
-  | { kind: "decision_error"; message: string };
+import type { ManageNotice } from "./manage-notice/types.js";
+import { useManageNoticeView } from "./manage-notice/useManageNoticeView.js";
+export type { ManageNotice } from "./manage-notice/types.js";
+export type { NoticeView } from "./manage-notice/types.js";
+export { useManageNoticeView } from "./manage-notice/useManageNoticeView.js";
 
 export const ManageNoticeView: FC<{
   ctx: ViewCtx;
   notice: ManageNotice;
 }> = ({ ctx, notice }) => {
   const { m } = ctx;
-  if (notice.kind === "error") {
-    return (
-      <p class={error} role="alert">
-        {m.issueFailed}
-        {notice.message}
-      </p>
-    );
-  }
-  if (notice.kind === "decision_error") {
-    return (
-      <p class={error} role="alert">
-        {m.decideFailed}
-        {notice.message}
-      </p>
-    );
-  }
+  const view = useManageNoticeView(notice, m);
   return (
-    <div class={issued} role="status">
-      <strong>
-        {m.issuedOnce} · {notice.name}
-      </strong>
-      <textarea
-        id="issued-token"
-        class={tokenArea}
-        readonly
-        aria-label={m.issuedOnce}
-      >
-        {notice.token}
-      </textarea>
-      <div class={copyRow}>
-        <CopyButton ctx={ctx} target="issued-token" />
-      </div>
-    </div>
+    <>
+      {view.kind === "failed" && (
+        <p class={error} role="alert">
+          {view.title}
+          {view.message}
+        </p>
+      )}
+      {view.kind === "issued" && (
+        <div class={issued} role="status">
+          <strong>
+            {view.label} · {view.name}
+          </strong>
+          <textarea
+            id="issued-token"
+            class={tokenArea}
+            readonly
+            aria-label={view.label}
+          >
+            {view.token}
+          </textarea>
+          <div class={copyRow}>
+            <CopyButton ctx={ctx} target="issued-token" />
+          </div>
+        </div>
+      )}
+    </>
   );
 };

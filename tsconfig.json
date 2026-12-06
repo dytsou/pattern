@@ -12,7 +12,14 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx"
+    "jsxImportSource": "hono/jsx",
+    "isolatedDeclarations": true,
+    "declaration": true
   },
-  "include": ["src/**/*", "examples/**/*", "vitest.config.ts"]
+  "include": [
+    "src/**/*",
+    "examples/**/*",
+    "vitest.config.ts",
+    "tsdown.config.ts"
+  ]
 }

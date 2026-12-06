@@ -22,7 +22,7 @@ type Variables = {
   pattern: Pattern;
 };
 
-const app = new Hono<{ Bindings: Env; Variables: Variables }>();
+const app: Hono<{ Bindings: Env; Variables: Variables }> = new Hono<{ Bindings: Env; Variables: Variables }>();
 
 app.use("*", async (c, next) => {
   const pattern = await createPattern({

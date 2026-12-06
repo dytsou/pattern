@@ -1,37 +1,10 @@
-import type { Pattern } from "../pattern.js";
-import type { TokenClaims } from "../types.js";
 import { jwkThumbprint } from "./jwk.js";
-import type { ReplayStore } from "./replay.js";
 import { verifyProof } from "./proof.js";
-
-export type DpopDenyReason =
-  | "missing_token"
-  | "invalid_token"
-  | "expired"
-  | "revoked"
-  | "not_bound"
-  | "missing_proof"
-  | "invalid_proof"
-  | "proof_mismatch"
-  | "proof_stale"
-  | "ath_mismatch"
-  | "binding_mismatch"
-  | "proof_replayed";
-
-export type DpopResult =
-  | { ok: true; claims: TokenClaims; jkt: string }
-  | { ok: false; reason: DpopDenyReason };
-
-export interface DpopOptions {
-  pattern: Pick<Pattern, "verify">;
-  replay: ReplayStore;
-  /** Milliseconds, like Date.now(). */
-  now?: () => number;
-  maxAgeSeconds?: number;
-  clockSkewSeconds?: number;
-}
-
-const DPOP_SCHEME = /^DPoP\s+(\S+)$/i;
+import type { DpopOptions, DpopResult } from "./verify/types.js";
+import { DPOP_SCHEME } from "./verify/helpers.js";
+export type { DpopDenyReason } from "./verify/types.js";
+export type { DpopResult } from "./verify/types.js";
+export type { DpopOptions } from "./verify/types.js";
 
 export async function verifyDpopRequest(
   request: Request,

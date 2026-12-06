@@ -1,11 +1,11 @@
 import { css } from "hono/css";
 
 /** Lets a wide table scroll on its own instead of the page. */
-export const scroller = css`
+export const scroller: Promise<string> = css`
   overflow-x: auto;
 `;
 
-export const table = css`
+export const table: Promise<string> = css`
   width: 100%;
   border-collapse: collapse;
   font-size: 0.9rem;
@@ -22,14 +22,14 @@ export const table = css`
   }
 `;
 
-export const grants = css`
+export const grants: Promise<string> = css`
   white-space: pre-line;
 `;
 
-export const active = css`
+export const active: Promise<string> = css`
   color: var(--ok);
 `;
 
-export const revoked = css`
+export const revoked: Promise<string> = css`
   color: var(--bad);
 `;

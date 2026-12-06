@@ -17,7 +17,11 @@ export class MemoryTokenStore implements TokenStore {
     return Promise.resolve(Boolean(row?.revokedAt));
   }
 
-  revoke(jti: string, cascade: boolean, now = Date.now()): Promise<void> {
+  revoke(
+    jti: string,
+    cascade: boolean,
+    now: number = Date.now(),
+  ): Promise<void> {
     const ts = Math.floor(now / 1000);
     const mark = (id: string) => {
       const row = this.rows.get(id);

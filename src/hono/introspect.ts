@@ -8,7 +8,9 @@ import { bearer } from "./middleware.js";
  * Opt-in introspect handler. Caller must already be authenticated as a
  * delegation/root principal (checked via Authorization Bearer).
  */
-export function createIntrospectHandler(pattern: Pattern) {
+export function createIntrospectHandler(
+  pattern: Pattern,
+): (c: Context) => Promise<Response> {
   return async (c: Context) => {
     const presented = bearer(c.req.header("Authorization"));
     if (!presented) return c.json({ error: "missing_token" }, 401);

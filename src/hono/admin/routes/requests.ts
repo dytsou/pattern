@@ -4,14 +4,7 @@ import { bearer } from "../../middleware.js";
 import { noStore, readJson } from "../http.js";
 import type { AdminConfig } from "../options.js";
 import type { AdminService, RequestInput } from "../service.js";
-
-const STATUS: Record<string, 400 | 429> = {
-  name_required: 400,
-  name_too_long: 400,
-  invalid_grants: 400,
-  exceeds_member_grants: 400,
-  too_many_requests: 429,
-};
+import { STATUS } from "./requests/helpers.js";
 
 /**
  * Public token requests. Registered before the gate, so no token is needed: a request
@@ -22,7 +15,7 @@ export function requestRoutes<E extends Env>(
   config: AdminConfig<E>,
   service: AdminService<E>,
   requestsFor: (c: Context<E>) => RequestStore,
-) {
+): void {
   const { base } = config;
 
   app.post(`${base}/token-requests`, async (c) => {

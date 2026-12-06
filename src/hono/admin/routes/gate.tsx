@@ -15,7 +15,7 @@ export function gateRoutes<E extends Env>(
   app: Hono<E>,
   config: AdminConfig<E>,
   service: AdminService<E>,
-) {
+): void {
   const { base, m, cookie } = config;
 
   const gate = async (c: Context<E>, next: () => Promise<void>) => {

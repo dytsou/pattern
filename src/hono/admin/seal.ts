@@ -1,35 +1,5 @@
-const encoder = new TextEncoder();
-const PREFIX = "v1.";
-const SALT = encoder.encode("pattern-approved-token");
-const INFO = encoder.encode("aes-256-gcm");
-
-function toBase64(bytes: Uint8Array): string {
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin);
-}
-
-function fromBase64(text: string): Uint8Array {
-  const bin = atob(text);
-  return Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
-}
-
-async function deriveKey(secret: string, usage: "encrypt" | "decrypt") {
-  const material = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    "HKDF",
-    false,
-    ["deriveKey"],
-  );
-  return crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt: SALT, info: INFO },
-    material,
-    { name: "AES-GCM", length: 256 },
-    false,
-    [usage],
-  );
-}
+import { encoder, PREFIX, toBase64, fromBase64 } from "./seal/helpers.js";
+import { deriveKey } from "./seal/effects.js";
 
 export async function sealToken(
   token: string,

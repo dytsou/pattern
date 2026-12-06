@@ -1,18 +1,10 @@
 import type { Context, Env } from "hono";
 import type { GuardAction } from "../hono/index.js";
-import { type CounterStore, createRateLimiter } from "./limiter.js";
-
-export interface LimitRule {
-  limit: number;
-  windowSeconds: number;
-}
-
-export interface RateLimitGuardOptions<E extends Env = Env> {
-  store: CounterStore | ((c: Context<E>) => CounterStore);
-  limits: Partial<Record<GuardAction, LimitRule>>;
-  key?: (c: Context<E>) => string | undefined;
-  now?: () => number;
-}
+import { createRateLimiter } from "./limiter.js";
+import type { RateLimitGuardOptions } from "./guard/types.js";
+import { defaultKey } from "./guard/helpers.js";
+export type { LimitRule } from "./guard/types.js";
+export type { RateLimitGuardOptions } from "./guard/types.js";
 
 export function rateLimitGuard<E extends Env = Env>(
   options: RateLimitGuardOptions<E>,
@@ -41,8 +33,4 @@ export function rateLimitGuard<E extends Env = Env>(
       },
     });
   };
-}
-
-function defaultKey<E extends Env>(c: Context<E>): string | undefined {
-  return c.req.header("CF-Connecting-IP")?.trim() || undefined;
 }

@@ -1,64 +1,16 @@
 import { buildDiff, intersectGrants } from "./intersect.js";
 import { lookupRole, resolveRole } from "./roles.js";
-import {
-  epochAllows,
-  isEpochTokenStore,
-  type TokenStore,
-} from "./store/index.js";
+import { isEpochTokenStore, type TokenStore } from "./store/index.js";
 import { audienceMatches, newJti, signToken, verifyToken } from "./token.js";
-import type {
-  Grant,
-  IssueRequest,
-  IssueResult,
-  RoleDefinition,
-  Roles,
-  TokenClaims,
-} from "./types.js";
-
-async function parentRevoked(
-  store: TokenStore,
-  parent: TokenClaims,
-): Promise<boolean> {
-  if (isEpochTokenStore(store)) {
-    return !epochAllows(parent.epoch, store.currentEpoch());
-  }
-  return await store.isRevoked(parent.jti);
-}
-
-type IssueFail = Extract<IssueResult, { ok: false }>;
-
-/**
- * Over-scope is reported with its excess grants, except for a role child: a role's
- * contents are not echoed back, and an unknown role gets the same reason.
- */
-function overScope(
-  role: RoleDefinition | undefined,
-  excess: Grant[],
-): IssueFail {
-  if (role) return { ok: false, reason: "role_denied" };
-  return {
-    ok: false,
-    reason: "privilege_escalation",
-    diff: buildDiff({ excessGrants: excess }),
-  };
-}
-
-function attenuateDelegatable(
-  parentCaps: Grant[],
-  requested: Grant[] | undefined,
-): { ok: true; grants: Grant[] | undefined } | { ok: false; excess: Grant[] } {
-  if (!requested?.length) return { ok: true, grants: requested };
-  const d = intersectGrants(parentCaps, requested);
-  return d.ok
-    ? { ok: true, grants: d.grants }
-    : { ok: false, excess: d.excess };
-}
+import type { IssueRequest, IssueResult, Roles, TokenClaims } from "./types.js";
+import { overScope, attenuateDelegatable } from "./issue/helpers.js";
+import { parentRevoked } from "./issue/effects.js";
 
 export async function issueChild(
   req: IssueRequest,
   secret: string | readonly string[],
   store: TokenStore,
-  now = Date.now(),
+  now: number = Date.now(),
   roles?: Roles,
   audience?: string,
 ): Promise<IssueResult> {
