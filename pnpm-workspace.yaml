@@ -1,6 +1,7 @@
-# Single-package project; required for pnpm 12 allowBuilds.
+# Root package plus optional packages under packages/. Required for pnpm 12 allowBuilds.
 packages:
   - .
+  - packages/*
 
 allowBuilds:
   esbuild: true
