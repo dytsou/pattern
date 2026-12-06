@@ -53,3 +53,5 @@ export {
   type RateLimiter,
   type RateLimiterOptions,
 } from "./ratelimit/index.js";
+export { KvCounterStore, type KvCounterStoreOptions } from "./kv/index.js";
+export { KvReplayStore, type KvReplayStoreOptions } from "./kv/index.js";

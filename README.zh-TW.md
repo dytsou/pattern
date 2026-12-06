@@ -95,6 +95,16 @@ D1 adapter 放在獨立的子路徑下，主入口不會 import 它們。用 `wr
 
 三者都有 `purgeExpired(now)` 供排程清理。尚未涵蓋：`bootstrap: "once"` 仍是先檢查再插入，兩個同時的 bootstrap 仍可能各鑄一個 owner。
 
+### KV 替代版（非原子）
+
+不能用 D1 時，可以改用主包內的 KV 版本：
+
+- `KvRequestStore`：KV 上的 token 申請 store（既有）。沒有 compare-and-set，兩個 owner 仍可能同時核准同一筆申請。
+- `KvCounterStore`：限流計數器。並發請求可能讀到同一個計數，限流只是近似值。KV 會自動過期計數器。
+- `KvReplayStore`：DPoP 重放檢查。並發的首次使用可能都通過。
+
+只有在接受近似限流與少量重複重放的情況下才使用，否則請用 D1 store。
+
 ## 範例與 Agent Skill
 
 - Workers：`examples/hono-worker`

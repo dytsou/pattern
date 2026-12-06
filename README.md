@@ -332,6 +332,16 @@ The D1 adapters sit under their own subpath, so the main entry never imports the
 
 Each store has `purgeExpired(now)` for a scheduled job. Not covered: `bootstrap: "once"` still checks, then inserts, so two concurrent bootstraps can both mint an owner.
 
+### KV alternatives (not atomic)
+
+If you cannot use D1, these run on Workers KV, from the main entry:
+
+- `KvRequestStore`: the token request store on KV (already available). It has no compare-and-set, so two owners can still approve the same request.
+- `KvCounterStore`: rate-limit counters. Concurrent requests can read the same count, so limits are approximate. KV expires counters on its own.
+- `KvReplayStore`: DPoP replay. Two first uses that race can both pass.
+
+Use these only when approximate limits and rare duplicate replays are acceptable. Otherwise use the D1 stores.
+
 ## Examples
 
 | Path | Runtime |
