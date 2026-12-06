@@ -262,6 +262,31 @@ app.post("/pat/introspect", createIntrospectHandler(pattern));
 
 Request body: `{ "token", "method", "path" }`. See [`openapi.yaml`](openapi.yaml) for the HTTP shape.
 
+## Sender-constrained tokens (DPoP)
+
+A token can be bound to a client key with the `cnf.jkt` claim, the RFC 7638 thumbprint of the client's public key. `verifyDpopRequest` then checks the `DPoP` proof (RFC 9449): method, URL, freshness, the hash of the access token, the key binding, and replay.
+
+```ts
+import { jwkThumbprint, verifyDpopRequest } from "@dytsou/pattern";
+import { D1ReplayStore } from "@dytsou/pattern/d1";
+
+const { token } = await pattern.mintRoot({
+  grants,
+  kind: "access",
+  cnf: { jkt: await jwkThumbprint(clientPublicJwk) },
+});
+
+const result = await verifyDpopRequest(request, {
+  pattern,
+  replay: new D1ReplayStore(env.DB),
+});
+if (!result.ok) return new Response(result.reason, { status: 401 });
+```
+
+- Clients send `Authorization: DPoP <token>` and a `DPoP` proof header. A Bearer token is refused.
+- A child of a bound token keeps the same binding. Issuing one with another key fails as `invalid_cnf`.
+- Replay needs an atomic store. Use `D1ReplayStore` from `@dytsou/pattern/d1` (migration `migrations/0004_pattern_dpop_jti.sql`). `MemoryReplayStore` is for tests and single-process use.
+
 ## Property corpus
 
 Shipped invariants (peer `fast-check`):
@@ -271,6 +296,41 @@ import { runPropertyCorpus } from "@dytsou/pattern/properties";
 
 await runPropertyCorpus(); // or call propDenyByDefault, propRevokePropagates, …
 ```
+
+## Rate limiting
+
+`rateLimitGuard` plugs into `patternAdmin`'s `guard` hook. A client over its limit gets `429` with `Retry-After`. Counts are fixed windows. The default store is in memory. Use `D1CounterStore` from `@dytsou/pattern/d1` to count across isolates.
+
+```ts
+import { rateLimitGuard } from "@dytsou/pattern";
+import { D1CounterStore } from "@dytsou/pattern/d1";
+
+patternAdmin<Env>({
+  basePath: "/admin",
+  secret: (c) => c.env.PATTERN_SECRET,
+  store: (c) => new KvTokenStore(c.env.TOKENS, { requireRecord: true }),
+  guard: rateLimitGuard<Env>({
+    store: (c) => new D1CounterStore(c.env.DB),
+    limits: {
+      login: { limit: 10, windowSeconds: 60 },
+      "token-request": { limit: 5, windowSeconds: 3600 },
+    },
+  }),
+});
+```
+
+- The default client key is `CF-Connecting-IP`, which you should trust only behind Cloudflare. Pass `key` to use something else.
+- A fixed window can admit up to twice the limit across a boundary.
+
+## Cloudflare D1 (`@dytsou/pattern/d1`)
+
+The D1 adapters sit under their own subpath, so the main entry never imports them. Apply the migrations `migrations/0002_pattern_requests.sql`, `0003_pattern_counters.sql`, and `0004_pattern_dpop_jti.sql` with `wrangler d1 migrations apply`.
+
+- `D1RequestStore`: token requests with atomic approvals and claims (compare-and-set, `DELETE … RETURNING`). Pass it as `requests:` to `patternAdmin`.
+- `D1CounterStore`: rate-limit counters, incremented in one statement.
+- `D1ReplayStore`: DPoP proof replay detection.
+
+Each store has `purgeExpired(now)` for a scheduled job. Not covered: `bootstrap: "once"` still checks, then inserts, so two concurrent bootstraps can both mint an owner.
 
 ## Examples
 

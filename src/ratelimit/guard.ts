@@ -1,5 +1,5 @@
 import type { Context, Env } from "hono";
-import type { GuardAction } from "@dytsou/pattern/hono";
+import type { GuardAction } from "../hono/index.js";
 import { type CounterStore, createRateLimiter } from "./limiter.js";
 
 export interface LimitRule {

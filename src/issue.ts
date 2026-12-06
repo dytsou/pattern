@@ -94,6 +94,10 @@ export async function issueChild(
   if (parent.kind !== "delegation") {
     return { ok: false, reason: "not_delegatable" };
   }
+  if (parent.cnf && req.cnf && req.cnf.jkt !== parent.cnf.jkt) {
+    return { ok: false, reason: "invalid_cnf" };
+  }
+  const cnf = parent.cnf ?? req.cnf;
   if (await parentRevoked(store, parent)) {
     return { ok: false, reason: "revoked" };
   }
@@ -154,6 +158,7 @@ export async function issueChild(
     parentJti: parent.jti,
     name: req.name,
     ...(parent.aud !== undefined ? { aud: parent.aud } : {}),
+    ...(cnf ? { cnf } : {}),
   };
   const claims: TokenClaims =
     req.role === undefined

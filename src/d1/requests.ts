@@ -2,21 +2,8 @@ import type {
   RequestStore,
   TokenRequest,
   TokenRequestStatus,
-} from "@dytsou/pattern";
-
-export interface D1Changes {
-  meta?: { changes?: number };
-}
-
-export interface D1Like {
-  prepare(query: string): {
-    bind(...values: unknown[]): {
-      first<T = Record<string, unknown>>(): Promise<T | null>;
-      run(): Promise<D1Changes>;
-      all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
-    };
-  };
-}
+} from "../store/requests.js";
+import type { D1Like } from "./types.js";
 
 type Row = {
   id: string;

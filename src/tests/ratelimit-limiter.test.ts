@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRateLimiter, MemoryCounterStore } from "../src/index.js";
+import { createRateLimiter, MemoryCounterStore } from "../ratelimit/index.js";
 
 function clock(start: number) {
   let t = start;

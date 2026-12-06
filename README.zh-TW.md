@@ -66,12 +66,34 @@ const pattern = await createPattern({
 
 完整說明（路由、角色、選項、token 申請、CSRF）見 [docs/admin-area.zh-TW.md](docs/admin-area.zh-TW.md)。
 
+## 使用金鑰綁定的 token（DPoP）
+
+token 可以用 `cnf.jkt` claim 綁定到用戶端的金鑰（RFC 7638 thumbprint）。`verifyDpopRequest` 會檢查 `DPoP` proof（RFC 9449）：方法、URL、時效、access token 的雜湊、金鑰綁定與重放。
+
+- 用戶端送 `Authorization: DPoP <token>` 與 `DPoP` proof 標頭，Bearer token 會被拒絕。
+- 綁定 token 的子 token 必須沿用同一把金鑰，否則以 `invalid_cnf` 拒絕。
+- 重放偵測需要原子性的 store，用 `@dytsou/pattern/d1` 的 `D1ReplayStore`（migration `migrations/0004_pattern_dpop_jti.sql`）。`MemoryReplayStore` 只適合測試與單一程序。
+
 ## 屬性測試語料
 
 ```ts
 import { runPropertyCorpus } from "@dytsou/pattern/properties";
 await runPropertyCorpus();
 ```
+
+## 限流
+
+`rateLimitGuard` 接在 `patternAdmin` 的 `guard` hook 上。超過上限的用戶端會收到 `429` 與 `Retry-After`。計數是固定窗口，預設存在記憶體中；要跨 isolate 計數，用 `@dytsou/pattern/d1` 的 `D1CounterStore`。
+
+## Cloudflare D1（`@dytsou/pattern/d1`）
+
+D1 adapter 放在獨立的子路徑下，主入口不會 import 它們。用 `wrangler d1 migrations apply` 套用 `migrations/0002_pattern_requests.sql`、`0003_pattern_counters.sql` 與 `0004_pattern_dpop_jti.sql`。
+
+- `D1RequestStore`：token 申請，核准與領取是原子操作（compare-and-set 與 `DELETE … RETURNING`）。
+- `D1CounterStore`：限流計數器，以單一語句遞增。
+- `D1ReplayStore`：DPoP proof 的重放偵測。
+
+三者都有 `purgeExpired(now)` 供排程清理。尚未涵蓋：`bootstrap: "once"` 仍是先檢查再插入，兩個同時的 bootstrap 仍可能各鑄一個 owner。
 
 ## 範例與 Agent Skill
 

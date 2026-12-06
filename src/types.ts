@@ -30,6 +30,12 @@ export interface TokenClaims {
   epoch?: number;
   aud?: string;
   /**
+   * Confirmation claim (RFC 7800). `jkt` is the JWK thumbprint of the key the holder must prove
+   * possession of. The core carries and signs the claim; proof checking belongs to the caller.
+   * A child keeps its parent's binding and can never drop it or switch it to another key.
+   */
+  cnf?: { jkt: string };
+  /**
    * Named role. When set, `grants` and `delegatable` are not taken from the token:
    * `Pattern.verify` fills them from the `roles` option at verify time, so changing a
    * role's grants applies to every token already issued with it.
@@ -71,6 +77,7 @@ interface IssueRequestBase {
   kind?: TokenKind;
   expiresAt: number; // unix seconds
   maxDepth?: number;
+  cnf?: { jkt: string };
 }
 
 /**

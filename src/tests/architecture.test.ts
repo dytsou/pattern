@@ -150,6 +150,56 @@ describe("layers", () => {
   });
 });
 
+describe("dpop", () => {
+  it.each(["src/hono/**", "src/store/**"])(
+    "dpop does not depend on %s",
+    async (target) => {
+      await expectClean(
+        projectFiles()
+          .inPath("src/dpop/**")
+          .shouldNot()
+          .dependOnFiles()
+          .inPath(target),
+      );
+    },
+  );
+
+  it("the core token and pattern modules do not depend on dpop", async () => {
+    await expectClean(
+      projectFiles()
+        .inPath("src/{pattern,token,issue,types}.ts")
+        .shouldNot()
+        .dependOnFiles()
+        .inPath("src/dpop/**"),
+    );
+  });
+});
+
+describe("d1 subpath", () => {
+  it("the main entry and core modules do not depend on the D1 adapters", async () => {
+    await expectClean(
+      projectFiles()
+        .inPath("src/*.ts")
+        .shouldNot()
+        .dependOnFiles()
+        .inPath("src/d1/**"),
+    );
+  });
+
+  it.each(["src/dpop/**", "src/ratelimit/**"])(
+    "%s does not depend on the D1 adapters",
+    async (source) => {
+      await expectClean(
+        projectFiles()
+          .inPath(source)
+          .shouldNot()
+          .dependOnFiles()
+          .inPath("src/d1/**"),
+      );
+    },
+  );
+});
+
 describe("cycles", () => {
   it("no cycles in src", async () => {
     await expectClean(projectFiles().inPath("src/**").should().haveNoCycles());

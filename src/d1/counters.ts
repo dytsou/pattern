@@ -1,13 +1,5 @@
-import type { CounterStore } from "./limiter.js";
-
-export interface D1Like {
-  prepare(query: string): {
-    bind(...values: unknown[]): {
-      first<T = Record<string, unknown>>(): Promise<T | null>;
-      run(): Promise<unknown>;
-    };
-  };
-}
+import type { CounterStore } from "../ratelimit/limiter.js";
+import type { D1Like } from "./types.js";
 
 export class D1CounterStore implements CounterStore {
   constructor(private readonly db: D1Like) {}
