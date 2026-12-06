@@ -200,6 +200,21 @@ describe("d1 subpath", () => {
   );
 });
 
+describe("kv alternatives", () => {
+  it.each(["src/d1/**", "src/hono/**"])(
+    "src/kv does not depend on %s",
+    async (target) => {
+      await expectClean(
+        projectFiles()
+          .inPath("src/kv/**")
+          .shouldNot()
+          .dependOnFiles()
+          .inPath(target),
+      );
+    },
+  );
+});
+
 describe("cycles", () => {
   it("no cycles in src", async () => {
     await expectClean(projectFiles().inPath("src/**").should().haveNoCycles());
