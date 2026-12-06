@@ -41,6 +41,27 @@ function hex(bytes: Uint8Array): string {
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Writes a decision. Only a pending request can be decided, so the compare-and-set is from pending. */
+async function decideOnce(
+  requests: RequestStore,
+  next: TokenRequest,
+): Promise<boolean> {
+  if (requests.compareAndSetStatus) {
+    return requests.compareAndSetStatus(next.id, "pending", next);
+  }
+  await requests.put(next);
+  return true;
+}
+
+async function takeByDelete(
+  requests: RequestStore,
+  id: string,
+  r: TokenRequest,
+): Promise<TokenRequest> {
+  await requests.delete(id);
+  return r;
+}
+
 export function createRequestService<E extends Env>(config: AdminConfig<E>) {
   /** Records an anonymous request. Its grants may not exceed the member grants. */
   const createRequest = async (
@@ -135,9 +156,11 @@ export function createRequestService<E extends Env>(config: AdminConfig<E>) {
 
     // Known limit: two polls that read the record before the delete lands can both get the
     // same token. That is the same token twice, never two different ones.
-    await requests.delete(id);
-    if (!r.approvedToken) return null;
-    const token = await openToken(r.approvedToken, s.keys, r.id);
+    const taken = requests.take
+      ? await requests.take(id)
+      : await takeByDelete(requests, id, r);
+    if (!taken?.approvedToken) return null;
+    const token = await openToken(taken.approvedToken, s.keys, taken.id);
     if (!token) return null;
     const checked = await s.pattern.verify(token);
     if (!checked.ok) return null;
@@ -176,12 +199,12 @@ export function createRequestService<E extends Env>(config: AdminConfig<E>) {
     if (r.status !== "pending") return { ok: false, error: "already_decided" };
 
     if (decision.action === "deny") {
-      await requests.put({
+      const denied = await decideOnce(requests, {
         ...r,
         status: "denied",
         expiresAt: now() + APPROVAL_TTL,
       });
-      return { ok: true };
+      return denied ? { ok: true } : { ok: false, error: "already_decided" };
     }
 
     const grants = parseGrantLines(decision.grants ?? "");
@@ -204,7 +227,7 @@ export function createRequestService<E extends Env>(config: AdminConfig<E>) {
     });
     if (!issued.ok) return { ok: false, error: issued.reason };
 
-    await requests.put({
+    const approved = await decideOnce(requests, {
       ...r,
       status: "approved",
       approvedGrants: grants,
@@ -212,6 +235,10 @@ export function createRequestService<E extends Env>(config: AdminConfig<E>) {
       approvedToken: await sealToken(issued.token, s.keys, r.id),
       expiresAt: now() + APPROVAL_TTL,
     });
+    if (!approved) {
+      await s.pattern.revoke(issued.claims.jti, { cascade: false });
+      return { ok: false, error: "already_decided" };
+    }
     return { ok: true };
   };
 

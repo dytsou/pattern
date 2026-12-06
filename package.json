@@ -1,7 +1,7 @@
 {
   "name": "@dytsou/pattern",
   "version": "1.2.0",
-  "description": "Edge PAT auth for Cloudflare Workers — path×method ACL, hierarchical issuance, exact revoke",
+  "description": "Edge PAT auth for Cloudflare Workers \u2014 path\u00d7method ACL, hierarchical issuance, exact revoke",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -46,6 +46,7 @@
   "scripts": {
     "clean": "node -e \"import('node:fs').then(fs=>fs.rmSync('dist',{recursive:true,force:true}))\"",
     "build": "pnpm run clean && tsc -p tsconfig.build.json",
+    "build:packages": "pnpm --filter \"./packages/*\" run build",
     "build:all": "pnpm run build && pnpm run api:lint && pnpm run api:build",
     "prepublishOnly": "pnpm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit",

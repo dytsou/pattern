@@ -40,6 +40,21 @@ export interface RequestStore {
   get(id: string): Promise<TokenRequest | null>;
   delete(id: string): Promise<void>;
   list(): Promise<TokenRequest[]>;
+  /**
+   * Writes `next` only while the stored status is still `from`, in one step. Returns false when
+   * another writer got there first. Without it the service reads, then writes, so two owners
+   * deciding the same request can both succeed.
+   */
+  compareAndSetStatus?(
+    id: string,
+    from: TokenRequestStatus,
+    next: TokenRequest,
+  ): Promise<boolean>;
+  /**
+   * Removes the record and returns it in one step, so exactly one caller gets it. Without it the
+   * service reads, then deletes, so two polls can both claim the token.
+   */
+  take?(id: string): Promise<TokenRequest | null>;
 }
 
 export interface KvRequestStoreOptions {

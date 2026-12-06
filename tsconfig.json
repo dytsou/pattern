@@ -12,7 +12,17 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx"
+    "jsxImportSource": "hono/jsx",
+    "paths": {
+      "@dytsou/pattern": ["./src/index.ts"],
+      "@dytsou/pattern/hono": ["./src/hono/index.ts"]
+    }
   },
-  "include": ["src/**/*", "examples/**/*", "vitest.config.ts"]
+  "include": [
+    "src/**/*",
+    "examples/**/*",
+    "packages/*/src/**/*",
+    "packages/*/test/**/*",
+    "vitest.config.ts"
+  ]
 }
