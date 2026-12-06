@@ -1,41 +1,11 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import {
-  createRateLimiter,
-  D1CounterStore,
-  type D1Like,
-} from "../src/index.js";
+import { D1CounterStore } from "../d1/index.js";
+import { createRateLimiter } from "../ratelimit/index.js";
+import { migratedDb, sqliteD1 } from "./helpers/d1-sqlite.js";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const migration = readFileSync(
-  join(here, "../migrations/0001_pattern_counters.sql"),
-  "utf8",
-);
+const MIGRATION = "0003_pattern_counters.sql";
 
-function sqliteD1(db: DatabaseSync): D1Like {
-  return {
-    prepare(query) {
-      const stmt = db.prepare(query);
-      return {
-        bind(...values) {
-          const params = values as SQLInputValue[];
-          return {
-            first: <T>() =>
-              Promise.resolve((stmt.get(...params) ?? null) as T | null),
-            run: () => Promise.resolve(stmt.run(...params)),
-          };
-        },
-      };
-    },
-  };
-}
-
-function newStore() {
-  const db = new DatabaseSync(":memory:");
-  db.exec(migration);
+function newStore(db = migratedDb(MIGRATION)) {
   return new D1CounterStore(sqliteD1(db));
 }
 
@@ -63,9 +33,8 @@ describe("D1CounterStore", () => {
   });
 
   it("purges only counters that have expired", async () => {
-    const db = new DatabaseSync(":memory:");
-    db.exec(migration);
-    const store = new D1CounterStore(sqliteD1(db));
+    const db = migratedDb(MIGRATION);
+    const store = newStore(db);
     await store.increment("old", 100);
     await store.increment("new", 500);
     await store.purgeExpired(200);

@@ -1,8 +1,8 @@
-import { MemoryTokenStore } from "@dytsou/pattern";
-import { patternAdmin } from "@dytsou/pattern/hono";
+import { MemoryTokenStore } from "../store/memory.js";
+import { patternAdmin } from "../hono/index.js";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { MemoryCounterStore, rateLimitGuard } from "../src/index.js";
+import { MemoryCounterStore, rateLimitGuard } from "../ratelimit/index.js";
 
 const SECRET = "ratelimit-test-secret-0123456789abcdef";
 
@@ -60,7 +60,9 @@ describe("rateLimitGuard with patternAdmin", () => {
 describe("rateLimitGuard store per request", () => {
   it("resolves the store from each request's context", async () => {
     const stores = new Map<string, MemoryCounterStore>();
-    const pick = (c: { req: { header: (n: string) => string | undefined } }) => {
+    const pick = (c: {
+      req: { header: (n: string) => string | undefined };
+    }) => {
       const tenant = c.req.header("X-Tenant") ?? "default";
       if (!stores.has(tenant)) stores.set(tenant, new MemoryCounterStore());
       return stores.get(tenant)!;
@@ -91,4 +93,3 @@ describe("rateLimitGuard store per request", () => {
     expect(stores.size).toBe(2);
   });
 });
-

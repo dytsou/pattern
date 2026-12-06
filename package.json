@@ -20,6 +20,10 @@
     "./properties": {
       "types": "./dist/properties.d.ts",
       "import": "./dist/properties.js"
+    },
+    "./d1": {
+      "types": "./dist/d1/index.d.ts",
+      "import": "./dist/d1/index.js"
     }
   },
   "files": [
@@ -46,7 +50,6 @@
   "scripts": {
     "clean": "node -e \"import('node:fs').then(fs=>fs.rmSync('dist',{recursive:true,force:true}))\"",
     "build": "pnpm run clean && tsc -p tsconfig.build.json",
-    "build:packages": "pnpm --filter \"./packages/*\" run build",
     "build:all": "pnpm run build && pnpm run api:lint && pnpm run api:build",
     "prepublishOnly": "pnpm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit",

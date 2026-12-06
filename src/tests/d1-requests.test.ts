@@ -2,15 +2,16 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { fileURLToPath } from "node:url";
-import { MemoryTokenStore, type TokenRequest } from "@dytsou/pattern";
-import { patternAdmin } from "@dytsou/pattern/hono";
+import { MemoryTokenStore } from "../store/memory.js";
+import type { TokenRequest } from "../store/requests.js";
+import { patternAdmin } from "../hono/index.js";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { D1RequestStore, type D1Like } from "../src/index.js";
+import { D1RequestStore, type D1Like } from "../d1/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migration = readFileSync(
-  join(here, "../migrations/0001_pattern_requests.sql"),
+  join(here, "../../migrations/0002_pattern_requests.sql"),
   "utf8",
 );
 const SECRET = "atomic-d1-test-secret-0123456789abcdef";
@@ -140,15 +141,24 @@ describe("D1RequestStore", () => {
   it("changes a request's status only while it still has the expected status", async () => {
     const store = new D1RequestStore(sqliteD1(newDb()));
     await store.put(sampleRequest());
-    const denied = sampleRequest({ status: "denied", expiresAt: 9_100_000_000 });
-    expect(await store.compareAndSetStatus("req-1", "pending", denied)).toBe(true);
-    expect(await store.compareAndSetStatus("req-1", "pending", denied)).toBe(false);
+    const denied = sampleRequest({
+      status: "denied",
+      expiresAt: 9_100_000_000,
+    });
+    expect(await store.compareAndSetStatus("req-1", "pending", denied)).toBe(
+      true,
+    );
+    expect(await store.compareAndSetStatus("req-1", "pending", denied)).toBe(
+      false,
+    );
     expect((await store.get("req-1"))?.status).toBe("denied");
   });
 
   it("hands a taken record out exactly once", async () => {
     const store = new D1RequestStore(sqliteD1(newDb()));
-    await store.put(sampleRequest({ status: "approved", approvedToken: "v1.x" }));
+    await store.put(
+      sampleRequest({ status: "approved", approvedToken: "v1.x" }),
+    );
     expect((await store.take("req-1"))?.approvedToken).toBe("v1.x");
     expect(await store.take("req-1")).toBeNull();
     expect(await store.get("req-1")).toBeNull();

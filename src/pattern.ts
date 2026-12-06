@@ -29,9 +29,10 @@ import type {
 interface StaticRootBase {
   name?: string;
   kind?: TokenKind;
-  /** unix seconds; default now+10y */
+  /** unix seconds; default now+1y */
   exp?: number;
   maxDepth?: number;
+  cnf?: { jkt: string };
 }
 
 /**
@@ -119,6 +120,7 @@ export async function createPattern(
         maxDepth: root.maxDepth ?? 8,
         name: root.name,
         ...(opts.audience !== undefined ? { aud: opts.audience } : {}),
+        ...(root.cnf ? { cnf: root.cnf } : {}),
       };
       let claims: TokenClaims;
       if (root.role !== undefined) {

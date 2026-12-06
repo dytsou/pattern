@@ -46,9 +46,6 @@ jobs:
       - name: Build library
         run: pnpm run build
 
-      - name: Build packages
-        run: pnpm run build:packages
-
       - name: Validate OpenAPI contract
         run: pnpm run api:lint
 

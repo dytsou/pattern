@@ -29,3 +29,27 @@ export {
   type TokenRequestStatus,
 } from "./store/index.js";
 export type * from "./types.js";
+export {
+  MemoryReplayStore,
+  jwkThumbprint,
+  verifyDpopRequest,
+  verifyProof,
+  type DpopDenyReason,
+  type DpopOptions,
+  type DpopResult,
+  type EcPublicJwk,
+  type ProofDenyReason,
+  type ProofResult,
+  type ReplayStore,
+} from "./dpop/index.js";
+export {
+  createRateLimiter,
+  MemoryCounterStore,
+  rateLimitGuard,
+  type CounterStore,
+  type LimitRule,
+  type RateLimitGuardOptions,
+  type RateLimitHit,
+  type RateLimiter,
+  type RateLimiterOptions,
+} from "./ratelimit/index.js";
