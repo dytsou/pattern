@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "outDir": "dist",
+    "rootDir": "src",
+    "types": ["node"],
+    "paths": {
+      "@dytsou/pattern": ["../../dist/index.d.ts"],
+      "@dytsou/pattern/hono": ["../../dist/hono/index.d.ts"]
+    }
+  },
+  "include": ["src/**/*"]
+}

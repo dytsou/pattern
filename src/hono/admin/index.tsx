@@ -9,7 +9,11 @@ import { requestRoutes } from "./routes/requests.js";
 import { createService } from "./service.js";
 
 export type { AdminLocale } from "./messages.js";
-export type { ListableTokenStore, PatternAdminOptions } from "./options.js";
+export type {
+  GuardAction,
+  ListableTokenStore,
+  PatternAdminOptions,
+} from "./options.js";
 export { adminRoles } from "./roles-config.js";
 
 /**

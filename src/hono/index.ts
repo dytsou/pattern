@@ -6,4 +6,5 @@ export {
   type PatternAdminOptions,
   type ListableTokenStore,
   type AdminLocale,
+  type GuardAction,
 } from "./admin/index.js";
