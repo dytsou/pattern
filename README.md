@@ -1,5 +1,7 @@
 # pattern
 
+> Upgrading from 1.x? See [docs/upgrading-2.0.md](docs/upgrading-2.0.md) for the breaking changes.
+
 Personal Access Token Through Edge-based Rules and Nested Delegation: A Personal Access Token (PAT) auth for Cloudflare Workers: **path × method** allowlists, hierarchical issuance, and exact `jti` revocation.
 
 ## Install

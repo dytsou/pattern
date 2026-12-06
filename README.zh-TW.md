@@ -1,5 +1,7 @@
 # pattern（繁體中文概覽）
 
+> 從 1.x 升級？破壞性變更與升級方式見 [docs/upgrading-2.0.md](docs/upgrading-2.0.md)。
+
 Cloudflare Workers 用的 PAT 授權函式庫：**路徑 × HTTP 方法** allowlist、階層式簽發、精確 `jti` 撤銷（可選 epoch 全量世代）。
 
 ## 安裝
