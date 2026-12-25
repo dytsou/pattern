@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { HttpMethod, Grant } from "../types.js";
 
 export const methods: HttpMethod[] = ["GET", "POST", "PUT", "DELETE"];

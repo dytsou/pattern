@@ -7,12 +7,12 @@ import {
 } from "../properties.js";
 
 describe("properties", () => {
-  it("prop_denyByDefault: empty grants never allow", () => {
-    expect(() => propDenyByDefault()).not.toThrow();
+  it("prop_denyByDefault: empty grants never allow", async () => {
+    await expect(propDenyByDefault()).resolves.toBeUndefined();
   });
 
-  it("prop_noEscalation: intersect never widens", () => {
-    expect(() => propNoEscalation()).not.toThrow();
+  it("prop_noEscalation: intersect never widens", async () => {
+    await expect(propNoEscalation()).resolves.toBeUndefined();
   });
 
   it("prop_accessNotDelegation + childExpiryLEParent", async () => {

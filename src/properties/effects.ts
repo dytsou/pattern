@@ -1,13 +1,13 @@
 /** Functions with side effects: store access, randomness, keys, the clock, or logging. Pure code lives in helpers.ts. */
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { methods, grantArb } from "./helpers.js";
 import { grantsAllow } from "../decide.js";
 import { intersectGrants, grantCoveredBy } from "../intersect.js";
 import { createPattern } from "../pattern.js";
 
 /** Empty grants never allow any request. */
-export function propDenyByDefault(numRuns = 100): void {
-  fc.assert(
+export async function propDenyByDefault(numRuns = 100): Promise<void> {
+  await fc.assert(
     fc.property(
       fc.constantFrom(...methods),
       fc.string({ minLength: 1, maxLength: 20 }),
@@ -21,8 +21,8 @@ export function propDenyByDefault(numRuns = 100): void {
 }
 
 /** Successful intersect never widens beyond the parent grant set. */
-export function propNoEscalation(numRuns = 100): void {
-  fc.assert(
+export async function propNoEscalation(numRuns = 100): Promise<void> {
+  await fc.assert(
     fc.property(
       fc.array(grantArb, { maxLength: 5 }),
       fc.array(grantArb, { maxLength: 5 }),
