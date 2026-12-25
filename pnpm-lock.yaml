@@ -194,8 +194,8 @@ importers:
         specifier: ^26.6.4
         version: 26.6.11
       archunit:
-        specifier: 2.5.5
-        version: 2.5.5
+        specifier: 2.6.0
+        version: 2.6.0
       fast-check:
         specifier: ^4.1.1
         version: 4.11.0
@@ -943,8 +943,8 @@ packages:
     resolution: {integrity: sha512-zbB9rCJAT1rbjiVDb2hqKFHNYLxgtk8NURxZ3IZwD3F6NtxbXZQCnnSi1Lkx+IDohdPlFp222wVALIheZJQSEg==}
     engines: {node: '>=8'}
 
-  archunit@2.5.5:
-    resolution: {integrity: sha512-aqgaAPJO/WzT/d7wzKWfGcQkmx06wo9fqJ05zJsaPHdOyj3qfYGlgtxS7JludTjQ3Rou2bXwKdicdWKrJ7YyHw==}
+  archunit@2.6.0:
+    resolution: {integrity: sha512-X4aA751cFgbQ1G+opPTF7x+IP7yGi86fEVFwW34kT6kTt/4417WgWgMBzZNbJBLJ0RLKLV6LPDCuEIOjzJ9TXA==}
     engines: {node: '>=14.0.0', npm: '>=6.0.0'}
 
   assertion-error@2.0.1:
@@ -1985,7 +1985,7 @@ snapshots:
     dependencies:
       color-convert: 2.0.1
 
-  archunit@2.5.5:
+  archunit@2.6.0:
     dependencies:
       '@zerollup/ts-helpers': 1.7.18(typescript@5.9.3)
       minimatch: 10.2.6
