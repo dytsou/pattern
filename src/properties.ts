@@ -14,8 +14,8 @@ export async function runPropertyCorpus(opts?: {
   numRuns?: number;
 }): Promise<void> {
   const n = opts?.numRuns ?? 20;
-  propDenyByDefault(n);
-  propNoEscalation(n);
+  await propDenyByDefault(n);
+  await propNoEscalation(n);
   await propAccessNotDelegationAndChildExpiry(n);
   await propRevokePropagates(Math.min(n, 15));
 }
