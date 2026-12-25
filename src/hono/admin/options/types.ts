@@ -10,10 +10,7 @@ export type ListableTokenStore = TokenStore & {
 };
 
 export type GuardAction =
-  | "login"
-  | "bootstrap"
-  | "token-request"
-  | "token-poll";
+  "login" | "bootstrap" | "token-request" | "token-poll";
 
 export interface PatternAdminOptions<E extends Env = Env> {
   /** Where the admin area lives, e.g. `/admin`. A trailing slash is ignored. */

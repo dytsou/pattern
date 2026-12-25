@@ -1,10 +1,7 @@
 import { type EcPublicJwk } from "../jwk.js";
 
 export type ProofDenyReason =
-  | "invalid_proof"
-  | "proof_mismatch"
-  | "proof_stale"
-  | "ath_mismatch";
+  "invalid_proof" | "proof_mismatch" | "proof_stale" | "ath_mismatch";
 
 export type ProofResult =
   | { ok: true; jwk: EcPublicJwk; jti: string }

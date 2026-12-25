@@ -1,11 +1,5 @@
 export type HttpMethod =
-  | "GET"
-  | "POST"
-  | "PUT"
-  | "PATCH"
-  | "DELETE"
-  | "HEAD"
-  | "OPTIONS";
+  "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
 
 export type TokenKind = "access" | "delegation";
 
@@ -53,8 +47,7 @@ export interface RoleDefinition {
 export type Roles = Record<string, RoleDefinition>;
 
 export type Decision =
-  | { allow: true; claims: TokenClaims }
-  | { allow: false; reason: DenyReason };
+  { allow: true; claims: TokenClaims } | { allow: false; reason: DenyReason };
 
 export type DenyReason =
   | "missing_token"
