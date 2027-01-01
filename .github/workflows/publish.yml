@@ -59,7 +59,7 @@ jobs:
 
       - name: Publish to GitHub Packages
         id: ghpkg
-        uses: dytsou/release/github-packages@2cd0db49a208aa8c039390cfc94f9ca8222ff86e # v1.4.1
+        uses: dytsou/release/github-packages@ca45691cb841ae4c22b0813fea754f0d1dd0eef8 # v1.8.2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           install-deps: "false"
