@@ -194,8 +194,8 @@ importers:
         specifier: ^26.6.4
         version: 26.6.12
       archunit:
-        specifier: 2.6.0
-        version: 2.6.0
+        specifier: 2.7.2
+        version: 2.7.2
       fast-check:
         specifier: ^5.0.1
         version: 5.0.1
@@ -949,8 +949,8 @@ packages:
     resolution: {integrity: sha512-zbB9rCJAT1rbjiVDb2hqKFHNYLxgtk8NURxZ3IZwD3F6NtxbXZQCnnSi1Lkx+IDohdPlFp222wVALIheZJQSEg==}
     engines: {node: '>=8'}
 
-  archunit@2.6.0:
-    resolution: {integrity: sha512-X4aA751cFgbQ1G+opPTF7x+IP7yGi86fEVFwW34kT6kTt/4417WgWgMBzZNbJBLJ0RLKLV6LPDCuEIOjzJ9TXA==}
+  archunit@2.7.2:
+    resolution: {integrity: sha512-4xPJt716UcVcS0KZcqziZF6dic03scwwlgdGWpxpuvQ1Nge7tu/B0zYafrSgOpbX+mPEkN03desKlmvyYsnvpw==}
     engines: {node: '>=14.0.0', npm: '>=6.0.0'}
 
   assertion-error@2.0.1:
@@ -959,14 +959,6 @@ packages:
 
   async@3.2.6:
     resolution: {integrity: sha512-htCUDlxyyCLMgaM3xXg0C0LW2xqfuQ6p05pCEIsXuyQ+a1koYKTuBMzRNwmybfLgvJDMd0r1LTn4+E0Ti6C2AA==}
-
-  balanced-match@4.0.4:
-    resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
-    engines: {node: 18 || 20 || >=22}
-
-  brace-expansion@5.1.2:
-    resolution: {integrity: sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw==}
-    engines: {node: 20 || >=22}
 
   braces@3.0.3:
     resolution: {integrity: sha512-yQbXgO/OSZVD2IsiLlro+7Hf6Q18EJrKSEsdoMzKePKXct3gvD8oLcOQdIzGupr5Fj+EDe8gO/lxc1BzfMpxvA==}
@@ -1166,10 +1158,6 @@ packages:
   micromatch@4.0.8:
     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
     engines: {node: '>=8.6'}
-
-  minimatch@10.2.6:
-    resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
-    engines: {node: 18 || 20 || >=22}
 
   mri@1.2.0:
     resolution: {integrity: sha512-tzzskb3bG8LvYGFF/mDTpq3jpI6Q9wc3LEmBaghu+DdCssd1FakN7Bc0hVNmEyGq1bq3RgfkCb3cmQLpNPOroA==}
@@ -1988,22 +1976,16 @@ snapshots:
     dependencies:
       color-convert: 2.0.1
 
-  archunit@2.6.0:
+  archunit@2.7.2:
     dependencies:
       '@zerollup/ts-helpers': 1.7.18(typescript@5.9.3)
-      minimatch: 10.2.6
+      picomatch: 4.0.7
       plantuml-parser: 0.4.0
       typescript: 5.9.3
 
   assertion-error@2.0.1: {}
 
   async@3.2.6: {}
-
-  balanced-match@4.0.4: {}
-
-  brace-expansion@5.1.2:
-    dependencies:
-      balanced-match: 4.0.4
 
   braces@3.0.3:
     dependencies:
@@ -2188,10 +2170,6 @@ snapshots:
     dependencies:
       braces: 3.0.3
       picomatch: 2.3.2
-
-  minimatch@10.2.6:
-    dependencies:
-      brace-expansion: 5.1.2
 
   mri@1.2.0: {}
 
